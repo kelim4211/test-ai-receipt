@@ -8,37 +8,57 @@ const KNOWN_BRAND_OR_MAKER_REGEX =
 
 const STORE_NEEDED_REGEX = /(?:PB|자체|매장|점포|정육|청과|야채|과일|생선|반찬|도시락|김밥|빵)/i;
 
-function stripUnwantedChars(raw) {
-  return (raw || '')
+function splitKeywordAndSpecs(raw) {
+  const preCleaned = (raw || '')
     .replace(/^\((?:G|기획|행사|증정|냉동|냉장|특가)\)\s*/gi, '')
     .replace(/\([^)]*$/g, '')
+    .trim();
+
+  if (!preCleaned) {
+    return { coreKeyword: '', specClues: '' };
+  }
+
+  const clueMatches = [];
+  const specRegex = /(?:\d+(?:\.\d+)?\s*(?:kg|g|ml|mL|L|l|mg|oz)\s*(?:[*xX×]\s*\d+)?|\d+(?:\.\d+)?\s*(?:개|입|봉|팩|병|캔|컵|매|롤|ea|EA|p|P)\b|[*xX×]\s*\d+|\d+\s*(?:g|ml|mL|L|l)?\s*[*xX×]$|\d+\s*m$)/gi;
+
+  const withoutSpecs = preCleaned.replace(specRegex, (match) => {
+    const trimmedMatch = match.trim();
+    if (trimmedMatch) clueMatches.push(trimmedMatch);
+    return ' ';
+  });
+
+  const cleanText = (str) => str
     .replace(/[^가-힣a-zA-Z0-9\s.]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+
+  return {
+    coreKeyword: cleanText(withoutSpecs) || cleanText(preCleaned),
+    specClues: clueMatches.join(' ')
+  };
 }
 
-function buildOptimizedQuery(rawOcr, brandCtx) {
-  const cleanKw = stripUnwantedChars(rawOcr);
-  if (!cleanKw) return '';
+function buildOptimizedQuery(coreKeyword, brandCtx) {
+  if (!coreKeyword) return '';
 
-  const hasProductBrand = KNOWN_BRAND_OR_MAKER_REGEX.test(cleanKw);
+  const hasProductBrand = KNOWN_BRAND_OR_MAKER_REGEX.test(coreKeyword);
   const needsStoreContext =
-    STORE_NEEDED_REGEX.test(cleanKw) ||
-    cleanKw.replace(/[^가-힣a-zA-Z0-9]/g, '').length <= 3;
+    STORE_NEEDED_REGEX.test(coreKeyword) ||
+    coreKeyword.replace(/[^가-힣a-zA-Z0-9]/g, '').length <= 3;
 
-  if (!hasProductBrand && needsStoreContext && brandCtx && brandCtx !== '없음' && !cleanKw.includes(brandCtx)) {
-    return `${brandCtx} ${cleanKw}`.trim();
+  if (!hasProductBrand && needsStoreContext && brandCtx && brandCtx !== '없음' && !coreKeyword.includes(brandCtx)) {
+    return `${brandCtx} ${coreKeyword}`.trim();
   }
-  return cleanKw;
+  return coreKeyword;
 }
 
-function isGroundedInSearchResult(ocr, candidateName) {
+function isGroundedInSearchResult(ocr, coreKeyword, candidateName) {
   if (!candidateName || candidateName.length < 2 || candidateName.length > 80) {
     return false;
   }
   if (candidateName === ocr) return true;
 
-  const normalizedClean = stripUnwantedChars(ocr)
+  const normalizedCore = (coreKeyword || ocr)
     .replace(/[^가-힣a-zA-Z0-9]/g, '')
     .toLowerCase();
 
@@ -46,13 +66,12 @@ function isGroundedInSearchResult(ocr, candidateName) {
     .replace(/[^가-힣a-zA-Z0-9]/g, '')
     .toLowerCase();
 
-  if (!normalizedClean || !normalizedCandidate) return false;
+  if (!normalizedCore || !normalizedCandidate) return false;
+  if (normalizedCandidate.includes(normalizedCore)) return true;
 
-  if (normalizedCandidate.includes(normalizedClean)) return true;
-
-  const prefixLen = Math.min(normalizedClean.length, 4);
+  const prefixLen = Math.min(normalizedCore.length, 4);
   for (let len = prefixLen; len >= 2; len--) {
-    const prefix = normalizedClean.slice(0, len);
+    const prefix = normalizedCore.slice(0, len);
     if (normalizedCandidate.includes(prefix)) return true;
   }
 
@@ -63,19 +82,20 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
   const ocr = (item?.productOcr || '').trim();
   if (!ocr) return ocr;
 
-  const cleanKeyword = stripUnwantedChars(ocr);
-  const queryKw = buildOptimizedQuery(ocr, brandCtx);
+  const { coreKeyword, specClues } = splitKeywordAndSpecs(ocr);
+  const queryKw = buildOptimizedQuery(coreKeyword, brandCtx);
+  const specText = specClues || '없음';
   const priceText = item?.totalPrice ? `${item.totalPrice}원` : '미상';
 
   const refinePrompt = `당신은 한국 유통·쇼핑몰 정식 제품명 매칭 전문가입니다.
 반드시 Google 검색 도구를 실행하여 네이버 가격비교, 11번가, SSG닷컴, 이마트몰 등 국내 쇼핑몰에 실제로 존재하는 상품명을 찾으십시오.
 
-[발췌 및 매칭 규칙]
-1. 불필요한 특수문자가 제거된 정제제품명("${cleanKeyword}") 전체를 포함하는 쇼핑몰·가격비교 상품명이 검색 결과에 있으면 해당 정식 상품명을 최우선으로 발췌하십시오.
-2. 전체 포함 상품명이 없더라도, 앞부분 핵심 단어와 끝부분 절단 음절(예: '로' -> '로즈마리', '생' -> '생강', '콩' -> '콩나물')이 이어지는 실제 쇼핑몰 상품명이 확인되면 해당 정식 상품명을 선택하십시오.
-3. 용량(예: 800ml) 표기가 약간 다르더라도 실제 쇼핑몰의 정식 제품명이 명확하면 용량 차이 때문에 발췌를 포기하지 마십시오.
-4. [특가], 무료배송, 1+1, 최저가, 판매처 등 판촉·부가 문구는 제거하고 실제 제품명만 출력하십시오.
-5. 검색 결과에서 일치하는 상품명을 전혀 찾지 못한 경우에만 원본제품명(${ocr})을 그대로 출력하십시오.
+[3~5단계 검색 및 선별 규칙]
+1. (넓은 검색) Google 검색 쿼리에는 용량·수량이나 가격을 섞지 말고, 오직 핵심검색어("${queryKw}")만을 사용해 실제 쇼핑몰 상품 후보군을 넓게 검색하십시오.
+2. (단서 대조 선별) 검색된 여러 상품 후보 중, 분리된 검증단서(규격·수량: "${specText}", 참고가격: "${priceText}")와 가장 잘 일치하는 실제 상품을 우선 특정하십시오. 끝이 잘린 규격 단서(예: '4g*')라도 앞부분 숫자·단위가 일치하는 후보를 우선 선택하십시오.
+3. (절단 음절 복원) 앞부분 핵심 단어와 끝부분 절단 음절(예: '로' -> '로즈마리', '생' -> '생강', '콩' -> '콩나물')이 이어지는 실제 쇼핑몰 상품명이 확인되면 해당 정식 상품명을 채택하십시오.
+4. (순수 제품명 정제 반환) 특정된 상품명에서 [특가], 무료배송, 1+1, 최저가, 판매처 등 판촉 문구는 물론, 용량·중량·수량 표기(예: 280g, 500ml, x 2개, 2입 등)도 모두 제거하고 순수 정식 제품명 본명만 출력하십시오.
+5. (안전 폴백) 검색 결과에서 일치하는 실제 상품명을 전혀 찾지 못한 경우에만 원본제품명(${ocr})을 그대로 출력하십시오.
 6. 설명, 번호, 따옴표, 줄바꿈 없이 오직 최종 제품명 한 줄만 출력하십시오.`;
 
   const controller = new AbortController();
@@ -95,7 +115,7 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
         },
         contents: [{
           parts: [{
-            text: `원본제품명="${ocr}" | 정제제품명="${cleanKeyword}" | 조합검색어="${queryKw}" | 가격=${priceText}`
+            text: `핵심검색어="${queryKw}" | 선별용검증단서(규격·수량)="${specText}" | 참고가격="${priceText}" | 원본제품명="${ocr}"`
           }]
         }]
       })
@@ -110,7 +130,7 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
       .replace(/^(정식\s*제품명|제품명|결과)\s*[:：]\s*/i, '')
       .trim();
 
-    if (!isGroundedInSearchResult(ocr, cleaned)) return ocr;
+    if (!isGroundedInSearchResult(ocr, coreKeyword, cleaned)) return ocr;
     return cleaned;
   } catch (e) {
     return ocr;

@@ -37,7 +37,6 @@ function buildOptimizedQuery(coreKeyword, brandCtx) {
   if (!coreKeyword) return '';
   const compactLen = coreKeyword.replace(/[^가-힣a-zA-Z0-9]/g, '').length;
 
-  // 핵심어가 3글자 이하로 너무 짧거나 잘린 경우에만 매장명을 보조 키워드로 결합
   if (compactLen <= 3 && brandCtx && brandCtx !== '없음' && !coreKeyword.includes(brandCtx)) {
     return `${brandCtx} ${coreKeyword}`.trim();
   }
@@ -52,7 +51,6 @@ function isGroundedInSearchResult(ocr, coreKeyword, candidateName) {
 
   const baseText = (coreKeyword || ocr).trim();
   const tokens = baseText.split(/\s+/);
-  // 공백으로 구분된 첫 단어(브랜드/제조사 추정)가 있고 뒤에 핵심어가 이어지면 핵심어 위주로 검증
   const targetCore = tokens.length > 1 ? tokens.slice(1).join('') : baseText;
 
   const normalizedCore = targetCore.replace(/[^가-힣a-zA-Z0-9]/g, '').toLowerCase();
@@ -62,7 +60,6 @@ function isGroundedInSearchResult(ocr, coreKeyword, candidateName) {
   if (normalizedCandidate.includes(normalizedCore)) return true;
   if (normalizedCore.length <= 2) return normalizedCandidate.includes(normalizedCore);
 
-  // 순서 유지 + 다중 음절(60% 이상) 커버리지 검증
   let searchFromIdx = 0;
   let orderedCharHits = 0;
   for (let i = 0; i < normalizedCore.length; i++) {
@@ -182,15 +179,12 @@ export default async function handler(req, res) {
 SHOP: 상호명[OCR] | 상호명[AI복원] | 일자(YYYY-MM-DD, 시간 제외) | 주소
 ITEM: 원본제품명 | 단가곱하기수량의합 | 할인액 | 품목코드(없으면 '없음') | 최종금액
 ETC: 항목명 | 부호를포함한금액
-TOTAL: 앱산출_최종결제총액
+TOTAL: 영수증_최종결제총액
 
-[상호명 규칙]
-1. 상호명[OCR]: 식별 가능한 경우만 표기, 없으면 '정보없음'.
-2. 상호명[AI복원]: OCR이 '정보없음'일 때 고유 제품명 등을 통해 확실한 경우만 상호명 기재, 모호하면 '정보없음'.
-
-[할인 분류 원칙]
-1. 상품 종속 할인 (ITEM 라인 반영): 특정 개별 품목 바로 아래에 인쇄되어 귀속되는 경우. 한 품목 아래에 2줄 이상의 할인이 연달아 붙어 있으면 모두 합산하여 해당 품목의 '할인액'에 기록하십시오.
-2. 거래/결제 종속 할인 (ETC 라인): 통신사, 제휴, 쿠폰 등 전체 구매조건 차감.`;
+[항목 허용 원칙 (화이트리스트)]
+1. ITEM 라인: 실제 구매한 개별 상품·서비스 내역만 기록하십시오. 개별 품목 내역이 전혀 없는 단독 카드 매출전표인 경우 ITEM 라인을 비워두십시오.
+2. 상품 종속 할인 (ITEM 라인 반영): 특정 개별 품목 바로 아래에 인쇄되어 귀속되는 경우. 한 품목 아래에 2줄 이상의 할인이 연달아 붙어 있으면 모두 합산하여 해당 품목의 '할인액'에 기록하십시오.
+3. ETC 라인 (엄격한 화이트리스트): 오직 품목 합계 외에 최종 결제 금액을 실제로 가감하는 ① '영수증 전체 일괄 할인(쿠폰·통신사·포인트·전체 DC 차감 등, 반드시 음수 - 표기)' 또는 ② '실제 추가 부대비용(봉투값·배달비 등, 양수 + 표기)'만 허용합니다. 공급가액, 부가세, 세액, 과세·면세 물품가액, 총매출, 받은돈, 거스름돈, 할인합계 등 단순 세무·합계 요약 수치는 절대 ETC로 출력하지 마십시오.`;
 
     const response = await fetch(apiUrl, {
       method: 'POST',
@@ -203,7 +197,7 @@ TOTAL: 앱산출_최종결제총액
         },
         contents: [{
           parts: [
-            { text: "영수증에 인쇄된 모든 품목과 금액을 보충이나 추측 없이 판독하되, 훼손된 금액 숫자와 다중 품목 할인은 합계 정합성에 맞춰 정확히 산출하여 출력하십시오." },
+            { text: "영수증에 인쇄된 모든 품목과 금액을 보충이나 추측 없이 판독하되, 화이트리스트 원칙에 따라 실제 거래 가감 항목만 추출하고 합계 정합성에 맞춰 산출하여 출력하십시오." },
             { inline_data: { mime_type: "image/jpeg", data: imageBase64 } }
           ]
         }]
@@ -233,8 +227,14 @@ TOTAL: 앱산출_최종결제총액
 
     const cleanStr = (str) => (str ? str.replace(/^["']|["']$/g, '').trim() : '');
     const cleanNum = (str, fallback = '0') => (str ? (str.replace(/[^0-9]/g, '') || fallback) : fallback);
-    const excludedRegex = /과세|부가세|세액|면세|총매출|받은돈|받을금액|거스름|결제금액|합계금액|카드결제|할인합계|총할인|할인총액|할인액합계|상품금액/i;
-    const isExcluded = (name) => excludedRegex.test(name.replace(/\s+/g, ''));
+
+    // 화이트리스트 허용 판별: 실제 거래 일괄 할인(음수) 또는 명시적 추가 부대비용만 허용
+    const isAllowedEtcItem = (name, rawAmtStr) => {
+      const normalized = name.replace(/\s+/g, '');
+      const isDiscount = rawAmtStr.includes('-') || /할인|DC|차감|쿠폰|포인트|마일리지|에누리/i.test(normalized);
+      const isExtraCharge = /봉투|배달|배송|포장|수수료|보증금/i.test(normalized);
+      return isDiscount || isExtraCharge;
+    };
 
     for (const line of rawText.split('\n')) {
       const trimmed = line.trim();
@@ -256,7 +256,7 @@ TOTAL: 앱산출_최종결제총액
         resultData.address = parts[3] || '정보없음';
       } else if (trimmed.startsWith('ITEM:')) {
         const parts = trimmed.substring(5).split('|').map(cleanStr);
-        if (parts[0] && !isExcluded(parts[0])) {
+        if (parts[0]) {
           const totalPrice = cleanNum(parts[1], '0');
           const discount = cleanNum(parts[2], '0');
           const productCode = (parts[3] && parts[3] !== '없음') ? parts[3] : '';
@@ -274,15 +274,29 @@ TOTAL: 앱산출_최종결제총액
         resultData.receiptTotal = Number(cleanNum(trimmed.substring(6), '0'));
       } else if (trimmed.startsWith('ETC:')) {
         const parts = trimmed.substring(4).split('|').map(cleanStr);
-        const name = parts[0].replace(/^[*\s]+/, '') || '전체 할인/추가';
-        if (!isExcluded(name)) {
-          const amt = Number(cleanNum(parts[1] || '0', '0'));
-          if (amt > 0) {
-            const isMinus = parts[1]?.includes('-') || /할인|DC|차감|쿠폰|마이너스/i.test(name);
-            resultData.overallElements.push({ name, amount: isMinus ? `-${amt}` : String(amt) });
-          }
+        const name = parts[0].replace(/^[*\s]+/, '') || '전체 일괄 할인';
+        const rawAmt = parts[1] || '0';
+        const amt = Number(cleanNum(rawAmt, '0'));
+        if (amt > 0 && isAllowedEtcItem(name, rawAmt)) {
+          const isMinus = rawAmt.includes('-') || /할인|DC|차감|쿠폰|포인트|마일리지|에누리/i.test(name.replace(/\s+/g, ''));
+          resultData.overallElements.push({ name, amount: isMinus ? `-${amt}` : String(amt) });
         }
       }
+    }
+
+    // 개별 품목 내역이 없는 단독 카드 매출전표 보완: 최종 결제 금액을 대표 품목 1건으로 설정
+    if (resultData.products.length === 0 && resultData.receiptTotal > 0) {
+      const fallbackTitle = (resultData.shopName && resultData.shopName !== '정보없음')
+        ? `${resultData.shopName} (일괄 결제)`
+        : '카드 매출전표 일괄 결제';
+      resultData.products.push({
+        productOcr: fallbackTitle,
+        productAi: fallbackTitle,
+        productCode: '',
+        totalPrice: String(resultData.receiptTotal),
+        discount: '0',
+        finalPrice: String(resultData.receiptTotal)
+      });
     }
 
     const sumProductsFinal = resultData.products.reduce((acc, p) => acc + Number(p.finalPrice), 0);

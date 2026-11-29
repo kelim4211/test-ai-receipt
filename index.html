@@ -202,7 +202,7 @@
           </div>
           <div id="summaryItemsContainer" class="space-y-2 text-xs"></div>
           <div class="pt-2.5 border-t-2 border-brand-200 flex items-center justify-between">
-            <span class="font-black text-brand-900 text-sm">최종 결제 가격 (앱 산출)</span>
+            <span class="font-black text-brand-900 text-sm">최종 결제 금액</span>
             <span id="summaryFinalPrice" class="font-black text-brand-700 text-base font-mono">0원</span>
           </div>
         </div>
@@ -647,24 +647,45 @@
       });
       cardListContainer.appendChild(fragment);
 
+      // 고정 4단 구조: 품목 정가 합계 -> └ 품목 할인 합계 -> └ 전체 일괄 할인 -> 최종 결제 금액
       const summaryContainer = document.getElementById('summaryItemsContainer');
       if(summaryContainer) {
-        let summaryHTML = `<div class="flex justify-between font-bold"><span>품목 정가 합계</span><span>${totalOriginalSum.toLocaleString()}원</span></div>`;
-        if (totalProductDiscountSum > 0) summaryHTML += `<div class="flex justify-between font-bold text-rose-600"><span>└ 품목 할인 총액</span><span>-${totalProductDiscountSum.toLocaleString()}원</span></div>`;
+        const overallDiscountSum = overallElements.reduce((acc, el) => {
+          const val = Number(el.amount || 0);
+          return val < 0 ? acc + val : acc;
+        }, 0);
 
-        if (overallElements.length === 0) {
-          summaryHTML += `<div class="flex justify-between font-bold text-slate-500"><span>└ 전체 할인</span><span>0원</span></div>`;
-        } else {
-          overallElements.forEach(el => {
-            const amtVal = Number(el.amount || 0);
-            if (amtVal < 0) summaryHTML += `<div class="flex justify-between font-bold text-rose-600"><span>└ ${el.name}</span><span>${amtVal.toLocaleString()}원</span></div>`;
-            else summaryHTML += `<div class="flex justify-between font-bold text-amber-700"><span>└ ${el.name}</span><span>+${amtVal.toLocaleString()}원</span></div>`;
-          });
-        }
+        const extraElements = overallElements.filter(el => Number(el.amount || 0) > 0);
+        const extraChargeSum = extraElements.reduce((acc, el) => acc + Number(el.amount || 0), 0);
+
+        let summaryHTML = `
+          <div class="flex justify-between font-bold text-slate-800">
+            <span>품목 정가 합계</span>
+            <span class="font-mono">${totalOriginalSum.toLocaleString()}원</span>
+          </div>
+          <div class="flex justify-between font-bold ${totalProductDiscountSum > 0 ? 'text-rose-600' : 'text-slate-500'}">
+            <span>└ 품목 할인 합계</span>
+            <span class="font-mono">${totalProductDiscountSum > 0 ? `-${totalProductDiscountSum.toLocaleString()}원` : '0원'}</span>
+          </div>
+          <div class="flex justify-between font-bold ${overallDiscountSum < 0 ? 'text-rose-600' : 'text-slate-500'}">
+            <span>└ 전체 일괄 할인</span>
+            <span class="font-mono">${overallDiscountSum < 0 ? `${overallDiscountSum.toLocaleString()}원` : '0원'}</span>
+          </div>
+        `;
+
+        extraElements.forEach(el => {
+          const amtVal = Number(el.amount || 0);
+          summaryHTML += `
+            <div class="flex justify-between font-bold text-amber-700">
+              <span>└ ${el.name}</span>
+              <span class="font-mono">+${amtVal.toLocaleString()}원</span>
+            </div>
+          `;
+        });
+
         summaryContainer.innerHTML = summaryHTML;
 
-        const sumOverallEtc = overallElements.reduce((acc, el) => acc + Number(el.amount || 0), 0);
-        const appCalculatedTotal = totalCalculatedProductsAmount + sumOverallEtc;
+        const appCalculatedTotal = totalCalculatedProductsAmount + overallDiscountSum + extraChargeSum;
         setTxt('summaryFinalPrice', `${appCalculatedTotal.toLocaleString()}원`);
       }
       document.getElementById('receiptSummarySection').classList.remove('hidden');

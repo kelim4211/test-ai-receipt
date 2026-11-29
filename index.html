@@ -26,10 +26,7 @@
     .moving-light { animation: scan-motion 2s ease-in-out infinite; }
     @keyframes scan-motion { 0%, 100% { top: 5%; opacity: 0.2; } 50% { top: 90%; opacity: 0.9; } }
 
-    /* 기본 꼭짓점·변 포인트는 숨김 */
     .cropper-point { display: none !important; }
-
-    /* 상·하·좌·우 4방향 알약 핸들 공통 (터치 인식 극대화) */
     .cropper-point.point-n,
     .cropper-point.point-s,
     .cropper-point.point-w,
@@ -42,44 +39,10 @@
       opacity: 1 !important;
       z-index: 30 !important;
     }
-
-    /* 상단(위) 알약 핸들 */
-    .cropper-point.point-n {
-      top: -5px !important;
-      left: 50% !important;
-      margin-left: -24px !important;
-      width: 48px !important;
-      height: 10px !important;
-    }
-
-    /* 하단(아래) 알약 핸들 */
-    .cropper-point.point-s {
-      bottom: -5px !important;
-      left: 50% !important;
-      margin-left: -24px !important;
-      width: 48px !important;
-      height: 10px !important;
-    }
-
-    /* 좌측(왼쪽) 세로 알약 핸들 */
-    .cropper-point.point-w {
-      left: -5px !important;
-      top: 50% !important;
-      margin-top: -24px !important;
-      width: 10px !important;
-      height: 48px !important;
-    }
-
-    /* 우측(오른쪽) 세로 알약 핸들 */
-    .cropper-point.point-e {
-      right: -5px !important;
-      top: 50% !important;
-      margin-top: -24px !important;
-      width: 10px !important;
-      height: 48px !important;
-    }
-
-    /* 모바일 손가락 터치 인식용 투명 확장 영역 (48x48px 히트박스) */
+    .cropper-point.point-n { top: -5px !important; left: 50% !important; margin-left: -24px !important; width: 48px !important; height: 10px !important; }
+    .cropper-point.point-s { bottom: -5px !important; left: 50% !important; margin-left: -24px !important; width: 48px !important; height: 10px !important; }
+    .cropper-point.point-w { left: -5px !important; top: 50% !important; margin-top: -24px !important; width: 10px !important; height: 48px !important; }
+    .cropper-point.point-e { right: -5px !important; top: 50% !important; margin-top: -24px !important; width: 10px !important; height: 48px !important; }
     .cropper-point.point-n::after,
     .cropper-point.point-s::after,
     .cropper-point.point-w::after,
@@ -106,7 +69,6 @@
 </head>
 <body class="bg-slate-100 text-slate-800 antialiased min-h-screen flex flex-col justify-between selection:bg-brand-500 selection:text-white">
 
-  <!-- 관리자 암호 인증 모달 -->
   <div id="authModal" class="fixed inset-0 z-50 bg-slate-950/95 flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-sm rounded-2xl p-6 space-y-4 shadow-2xl border border-slate-200">
       <div class="text-center space-y-1">
@@ -125,7 +87,6 @@
     </div>
   </div>
 
-  <!-- 자르기 모달 -->
   <div id="cropperModal" class="fixed inset-0 z-50 bg-slate-950/95 hidden flex items-center justify-center select-none overflow-hidden" style="touch-action: none;">
     <div class="w-full max-w-md h-full max-h-full bg-slate-950 flex flex-col justify-between p-2 border-x border-slate-800">
       <div class="flex items-center justify-between text-white border-b border-slate-800 pb-2 px-1 shrink-0 h-11">
@@ -149,7 +110,6 @@
   </div>
 
   <div class="w-full max-w-md mx-auto bg-white min-h-screen flex flex-col shadow-2xl relative border-x border-slate-200">
-    <!-- 헤더 영역 -->
     <header class="bg-slate-900 text-white px-4 py-3 sticky top-0 z-40 flex items-center justify-between shadow-md">
       <div class="flex items-center gap-2.5 min-w-0 flex-1 pr-2">
         <div class="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow-md shrink-0"><i class="fa-solid fa-receipt text-lg"></i></div>
@@ -165,7 +125,6 @@
     </header>
 
     <main class="flex-1 p-4 space-y-4 bg-white pb-24" style="touch-action: auto;">
-      <!-- 스캐너 섹션 -->
       <section class="bg-white rounded-2xl p-4 border-2 border-slate-200 shadow-sm relative overflow-hidden space-y-3">
         <div class="flex items-center justify-between">
           <span class="text-xs font-black text-slate-700 flex items-center gap-1.5"><i class="fa-solid fa-camera-retro text-brand-600"></i> 스캔 상태</span>
@@ -194,7 +153,6 @@
         </div>
       </section>
 
-      <!-- 상호 분석 섹션 -->
       <section class="bg-white border-2 border-brand-200 rounded-2xl p-4 shadow-sm space-y-3">
         <div class="flex items-center justify-between border-b border-brand-100 pb-2">
           <div class="flex items-center gap-2"><i class="fa-solid fa-store text-brand-600 text-base"></i><h2 class="font-black text-sm text-slate-900">상호 분석</h2></div>
@@ -225,7 +183,6 @@
         </div>
       </section>
 
-      <!-- 제품별 분석 섹션 -->
       <section class="bg-white border-2 border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-3">
         <div class="flex items-center justify-between border-b border-slate-200 pb-2">
           <div class="flex items-center gap-2"><i class="fa-solid fa-boxes-stacked text-emerald-600 text-base"></i><h2 class="font-black text-sm text-slate-900">제품별 품목 분석</h2></div>
@@ -238,7 +195,6 @@
           </div>
         </div>
 
-        <!-- 전체 정산 요약 섹션 -->
         <div id="receiptSummarySection" class="hidden mt-4 pt-3.5 pb-3.5 px-3.5 border-2 border-brand-300 space-y-3 bg-gradient-to-br from-brand-50 via-blue-50 to-indigo-50 rounded-2xl">
           <div class="flex items-center justify-between border-b border-brand-200 pb-2">
             <span class="text-xs font-black text-brand-900"><i class="fa-solid fa-calculator text-brand-600"></i> 전체 정산 요약</span>
@@ -340,9 +296,6 @@
     function buildRagSearchKeyword(item) {
       const rawOcr = (item.productOcr || item.productAi || "").trim();
       const cleanOcr = stripUnwantedChars(rawOcr);
-
-      const itemCodeMatch = cleanOcr.match(/\b[A-Z0-9_-]{5,}\b/i);
-      const itemCode = itemCodeMatch ? itemCodeMatch[0] : "";
       const cleanBrand = extractPureBrand(currentShopName);
 
       const hasProductBrand = KNOWN_BRAND_OR_MAKER_REGEX.test(cleanOcr);
@@ -355,7 +308,6 @@
         parts.push(cleanBrand);
       }
       if (cleanOcr) parts.push(cleanOcr);
-      if (itemCode && !cleanOcr.includes(itemCode)) parts.push(itemCode);
 
       return parts.join(" ").replace(/\s+/g, " ").trim();
     }
@@ -570,9 +522,7 @@
               products[i].productAi = refineData.productAi;
             }
           }
-        } catch (err) {
-          // 단일 품목 검색 실패 시 원본 유지 후 다음 품목 계속 진행
-        }
+        } catch (err) {}
 
         if (aiNameEl) {
           const restored = (products[i].productAi || '').trim();

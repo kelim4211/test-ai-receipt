@@ -490,19 +490,14 @@
       const scanBadge = document.getElementById('scanStatusBadge');
       const brandForSearch = extractPureBrand(currentShopName);
       const loopStartTime = Date.now();
+      const BATCH_SIZE = 4;
+      let completedCount = 0;
 
-      for (let i = 0; i < products.length; i++) {
+      const refineSingleItem = async (item, index) => {
         if (sessionToken !== activeSessionToken) return;
-        if (Date.now() - loopStartTime > TOTAL_REFINE_BUDGET_MS) break;
 
-        if (scanBadge) {
-          scanBadge.innerText = `● 전 품목 순차 복원 중 (${i + 1}/${products.length})`;
-          scanBadge.className = 'text-[11px] bg-indigo-50 text-indigo-700 border border-indigo-300 font-extrabold px-2.5 py-0.5 rounded-full';
-        }
-
-        const aiLabelEl = document.getElementById(`productAiLabel_${i}`);
-        const aiNameEl = document.getElementById(`productAiName_${i}`);
-        const item = products[i];
+        const aiLabelEl = document.getElementById(`productAiLabel_${index}`);
+        const aiNameEl = document.getElementById(`productAiName_${index}`);
 
         if (aiLabelEl) {
           aiLabelEl.textContent = '제품명 [AI 복원중]';
@@ -528,19 +523,35 @@
           if (res.ok) {
             const refineData = await res.json();
             if (refineData && refineData.productAi) {
-              products[i].productAi = refineData.productAi;
+              products[index].productAi = refineData.productAi;
             }
           }
         } catch (err) {}
 
+        if (sessionToken !== activeSessionToken) return;
+
         if (aiNameEl) {
-          const restored = (products[i].productAi || '').trim();
-          aiNameEl.textContent = (restored && restored !== '정보없음' && restored !== '미확인') ? restored : (products[i].productOcr || '');
+          const restored = (products[index].productAi || '').trim();
+          aiNameEl.textContent = (restored && restored !== '정보없음' && restored !== '미확인') ? restored : (products[index].productOcr || '');
         }
         if (aiLabelEl) {
           aiLabelEl.textContent = '제품명 [AI 복원완료]';
           aiLabelEl.className = 'text-[10px] text-rose-600 font-bold';
         }
+
+        completedCount += 1;
+        if (scanBadge) {
+          scanBadge.innerText = `● 전 품목 병렬 복원 중 (${completedCount}/${products.length})`;
+          scanBadge.className = 'text-[11px] bg-indigo-50 text-indigo-700 border border-indigo-300 font-extrabold px-2.5 py-0.5 rounded-full';
+        }
+      };
+
+      for (let i = 0; i < products.length; i += BATCH_SIZE) {
+        if (sessionToken !== activeSessionToken) return;
+        if (Date.now() - loopStartTime > TOTAL_REFINE_BUDGET_MS) break;
+
+        const batch = products.slice(i, i + BATCH_SIZE);
+        await Promise.all(batch.map((item, offset) => refineSingleItem(item, i + offset)));
       }
 
       if (sessionToken === activeSessionToken && scanBadge) {

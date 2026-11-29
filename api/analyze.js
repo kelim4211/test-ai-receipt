@@ -100,7 +100,7 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
 1. (넓은 검색) 핵심검색어("${queryKw}")(필요시 품목코드 "${codeText}" 보조 활용)를 사용해 실제 판매 상품 후보군을 넓게 검색하십시오.
 2. (단서 교차 검증) 검색된 후보 중 검증단서(규격·수량: "${specText}", 품목코드: "${codeText}", 참고가격: "${priceText}")와 가장 잘 일치하는 상품을 특정하고, 규격·가격이 현저히 어긋나는 다른 라인업은 배제하십시오.
 3. (줄임말·절단 음절 복원) POS 인쇄 특성상 앞·중간·끝 음절이 생략되거나 영문·한글 표기가 축약된 경우, 검색 결과에서 단서가 일치하는 정식 상품명이 확인되면 온전한 정식 명칭으로 복원하십시오.
-4. (순수 제품명 정제) 특정된 상품명에서 [특가], 무료배송, 1+1, 판매처 등 판촉 문구와 **숫자가 결합된 중량·수량 표기(예: 125g, 500ml, x2, 3개입 등)만 제거**하십시오. 숫자가 붙지 않은 한글 명사 단어(예: 컵, 바, 콘 등 제품 형태·고유명칭)는 절대 임의로 자르지 말고 보존하십시오.
+4. (순수 제품명 정제 - 임의 삭제 금지) 특정된 상품명에서 오직 [특가], 무료배송, 1+1, 판매처 같은 판촉 문구와 **숫자+단위 표기(예: 125g, 500ml, x2, 3개입)**만 정확히 걷어내십시오. 숫자가 붙지 않은 한글 단어(예: 컵, 바, 콘 등)는 제품 고유명칭의 일부이므로 단 한 글자도 빼거나 고치지 말고 검색된 상품명 그대로 출력하십시오.
 5. (안전 폴백) 일치하는 실제 상품명을 찾지 못한 경우에만 원본제품명(${ocr})을 그대로 출력하십시오.
 6. 설명, 번호, 따옴표, 줄바꿈 없이 최종 제품명 한 줄만 출력하십시오.`;
 
@@ -116,8 +116,8 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
         system_instruction: { parts: [{ text: refinePrompt }] },
         tools: [{ google_search: {} }],
         generationConfig: {
-          max_output_tokens: 256,
-          thinkingConfig: { thinkingBudget: 0 }
+          max_output_tokens: 1024,
+          thinkingConfig: { thinkingBudget: 512 }
         },
         contents: [{
           parts: [{

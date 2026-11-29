@@ -222,9 +222,9 @@
     const TOTAL_REFINE_BUDGET_MS = 180000;
 
     const KNOWN_BRAND_OR_MAKER_REGEX =
-      /(?:CJ|백설|비비고|해찬들|농심|오뚜기|삼양|동원|오리온|롯데|해태|빙그레|매일|서울우유|남양|풀무원|사조|대상|청정원|광동|코카콜라|펩시|하이트|진로|카스|켈리|테라|소소한하루|피코크|노브랜드|다이소|올리브영)/i;
+      /(?:CJ|백설|비비고|해찬들|농심|오뚜기|삼양|동원|오리온|롯데|해태|빙그레|매일|서울우유|남양|풀무원|사조|대상|청정원|광동|코카콜라|펩시|하이트|진로|카스|켈리|테라|소소한하루|피코크|노브랜드|다이소|올리브영|나이키|NIKE|다비치)/i;
 
-    const STORE_NEEDED_REGEX = /(?:PB|자체|매장|점포|정육|청과|야채|과일|생선|반찬|도시락|김밥|빵)/i;
+    const STORE_NEEDED_REGEX = /(?:PB|자체|매장|점포|정육|청과|야채|과일|생선|반찬|도시락|김밥|빵|워크|홈피스)/i;
 
     let currentShopAddress = "", currentShopName = "", activeReceiptBase64 = null, cropperInstance = null, currentSelectedSource = "", syncBoxRatio = null;
     let activeSessionToken = 0;
@@ -280,7 +280,7 @@
       if (!raw || raw.includes("정보없음")) return "";
       let brand = raw.trim().replace(/\(주\)|\(유\)|\(사\)|주식회사|유한회사/g, "").replace(/[_/]/g, " ");
       brand = brand.replace(/\s*[가-힣A-Za-z0-9]+(본점|지점|점|호점|역점|센터)\b.*$/g, "").replace(/(본점|지점|직영점)\b.*$/g, "");
-      ['다이소', '이마트', '홈플러스', '코스트코', '올리브영', '노브랜드'].forEach(b => { if (brand.includes(b)) brand = b; });
+      ['다이소', '이마트', '홈플러스', '코스트코', '올리브영', '노브랜드', '다비치안경', '나이키'].forEach(b => { if (brand.includes(b)) brand = b; });
       return (brand = brand.replace(/\s+/g, " ").trim()).length >= 2 ? brand : "";
     }
 
@@ -288,7 +288,7 @@
       return (raw || '')
         .replace(/^\((?:G|기획|행사|증정|냉동|냉장|특가)\)\s*/gi, '')
         .replace(/\([^)]*$/g, '')
-        .replace(/[^가-힣a-zA-Z0-9\s.]/g, ' ')
+        .replace(/[^가-힣a-zA-Z0-9\s._-]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
     }
@@ -403,12 +403,20 @@
 
     function confirmCrop() {
       if (!cropperInstance) return;
-      const croppedCanvas = cropperInstance.getCroppedCanvas({ maxWidth: 1600, maxHeight: 2800, imageSmoothingEnabled: true, imageSmoothingQuality: 'high' });
-      activeReceiptBase64 = croppedCanvas.toDataURL('image/jpeg', 0.88);
+      const croppedCanvas = cropperInstance.getCroppedCanvas({
+        maxWidth: 2000,
+        maxHeight: 6000,
+        imageSmoothingEnabled: true,
+        imageSmoothingQuality: 'high'
+      });
+
+      activeReceiptBase64 = croppedCanvas.toDataURL('image/jpeg', 0.92);
+
       const img = document.getElementById('uploadedReceiptImg');
       if (img) { img.src = activeReceiptBase64; img.classList.remove('hidden'); }
       const previewCont = document.getElementById('receiptPreviewContainer');
       if (previewCont) previewCont.classList.add('hidden');
+
       const scanBadge = document.getElementById('scanStatusBadge');
       if (scanBadge) { scanBadge.innerText = `● ${currentSelectedSource} 영역 지정됨`; scanBadge.className = 'text-[11px] bg-amber-50 text-amber-700 border border-amber-300 font-extrabold px-2.5 py-0.5 rounded-full'; }
       cancelCrop();
@@ -432,7 +440,7 @@
 
       currentShopName = ""; currentShopAddress = "";
       const scanBadge = document.getElementById('scanStatusBadge');
-      if(scanBadge) { scanBadge.innerText = '● 1단계 고속 판독 중...'; scanBadge.className = 'text-[11px] bg-blue-50 text-blue-700 border border-blue-300 font-extrabold px-2.5 py-0.5 rounded-full'; }
+      if(scanBadge) { scanBadge.innerText = '● 1단계 정밀 판독 중...'; scanBadge.className = 'text-[11px] bg-blue-50 text-blue-700 border border-blue-300 font-extrabold px-2.5 py-0.5 rounded-full'; }
 
       ['part1ShopOcr', 'part1ShopName'].forEach(id => document.getElementById(id).innerText = '정보없음');
       document.getElementById('part1Date').innerText = '-';
@@ -440,7 +448,7 @@
       document.getElementById('copyAddressBtn').classList.add('hidden');
       document.getElementById('shopStatusBadgeContainer').innerHTML = '';
 
-      document.getElementById('productCardList').innerHTML = '<div class="p-8 text-center text-slate-400 font-bold text-xs"><i class="fa-solid fa-spinner fa-spin text-2xl text-brand-600 mb-2"></i><p>품목을 고속 판독 중입니다...</p></div>';
+      document.getElementById('productCardList').innerHTML = '<div class="p-8 text-center text-slate-400 font-bold text-xs"><i class="fa-solid fa-spinner fa-spin text-2xl text-brand-600 mb-2"></i><p>품목과 금액을 정밀 판독 중입니다...</p></div>';
       document.getElementById('receiptSummarySection').classList.add('hidden');
 
       const analyzeBtn = document.getElementById('analyzeBtn');
@@ -510,6 +518,7 @@
               brand: brandForSearch,
               item: {
                 productOcr: item.productOcr,
+                productCode: item.productCode || '',
                 totalPrice: item.totalPrice
               }
             })

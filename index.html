@@ -25,18 +25,80 @@
     html, body { width: 100%; min-height: 100%; background-color: #f8fafc; touch-action: auto !important; }
     .moving-light { animation: scan-motion 2s ease-in-out infinite; }
     @keyframes scan-motion { 0%, 100% { top: 5%; opacity: 0.2; } 50% { top: 90%; opacity: 0.9; } }
+   /* 기본 꼭짓점·변 포인트는 숨김 */
     .cropper-point { display: none !important; }
-    .cropper-point.point-s {
-      display: block !important; bottom: -4px !important; left: 50% !important; margin-left: -22px !important;
-      width: 44px !important; height: 7px !important; background-color: #2563eb !important; border: 1.5px solid #ffffff !important;
-      border-radius: 9999px !important; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45) !important; z-index: 30 !important;
+
+    /* 상·하·좌·우 4방향 알약 핸들 공통 (터치 인식 극대화) */
+    .cropper-point.point-n,
+    .cropper-point.point-s,
+    .cropper-point.point-w,
+    .cropper-point.point-e {
+      display: block !important;
+      background-color: #2563eb !important;
+      border: 2px solid #ffffff !important;
+      border-radius: 9999px !important;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5) !important;
+      opacity: 1 !important;
+      z-index: 30 !important;
     }
+
+    /* 상단(위) 알약 핸들 */
+    .cropper-point.point-n {
+      top: -5px !important;
+      left: 50% !important;
+      margin-left: -24px !important;
+      width: 48px !important;
+      height: 10px !important;
+    }
+
+    /* 하단(아래) 알약 핸들 */
+    .cropper-point.point-s {
+      bottom: -5px !important;
+      left: 50% !important;
+      margin-left: -24px !important;
+      width: 48px !important;
+      height: 10px !important;
+    }
+
+    /* 좌측(왼쪽) 세로 알약 핸들 */
+    .cropper-point.point-w {
+      left: -5px !important;
+      top: 50% !important;
+      margin-top: -24px !important;
+      width: 10px !important;
+      height: 48px !important;
+    }
+
+    /* 우측(오른쪽) 세로 알약 핸들 */
+    .cropper-point.point-e {
+      right: -5px !important;
+      top: 50% !important;
+      margin-top: -24px !important;
+      width: 10px !important;
+      height: 48px !important;
+    }
+
+    /* 모바일 손가락 터치 인식용 투명 확장 영역 (48x48px 히트박스) */
+    .cropper-point.point-n::after,
+    .cropper-point.point-s::after,
+    .cropper-point.point-w::after,
+    .cropper-point.point-e::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 48px;
+      height: 48px;
+      transform: translate(-50%, -50%);
+      background: transparent;
+    }
+
     .cropper-view-box { outline: 2px solid #2563eb !important; }
     .cropper-line { background-color: transparent !important; }
     .cropper-line.line-n { top: 0 !important; height: 4px !important; background-color: #2563eb !important; }
     .cropper-line.line-s { bottom: 0 !important; height: 4px !important; background-color: #2563eb !important; }
-    .cropper-line.line-w { left: 0 !important; width: 2.5px !important; background-color: #2563eb !important; }
-    .cropper-line.line-e { right: 0 !important; width: 2.5px !important; background-color: #2563eb !important; }
+    .cropper-line.line-w { left: 0 !important; width: 3px !important; background-color: #2563eb !important; }
+    .cropper-line.line-e { right: 0 !important; width: 3px !important; background-color: #2563eb !important; }
     .cropper-modal { background-color: rgba(15, 23, 42, 0.75) !important; }
     .cropper-container { width: 100% !important; height: 100% !important; touch-action: none !important; }
   </style>

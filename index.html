@@ -124,28 +124,26 @@
     </div>
   </div>
 
-  <!-- 자르기 모달 -->
-  <div id="cropperModal" class="fixed inset-0 z-50 bg-slate-950/95 hidden flex flex-col justify-between p-2 select-none overflow-hidden" style="height: 100dvh; max-height: 100dvh; touch-action: none;">
-    <div class="flex items-center justify-between text-white border-b border-slate-800 pb-2 px-1 shrink-0 h-11">
+ <!-- 자르기 모달 -->
+  <div id="cropperModal" class="fixed inset-0 z-50 bg-slate-950/95 hidden flex flex-col p-3 select-none overflow-hidden" style="touch-action: none;">
+    <div class="flex items-center justify-between text-white border-b border-slate-800 pb-2 px-1 shrink-0">
       <span class="text-sm font-black flex items-center gap-2"><i class="fa-solid fa-crop-simple text-amber-400"></i> 영역 선택 (테두리 조절)</span>
       <button type="button" onclick="cancelCrop()" class="text-slate-400 hover:text-white p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
     </div>
-    <div class="relative w-full my-1 bg-black rounded-xl overflow-hidden p-2 box-border flex items-center justify-center shrink-0" style="height: calc(100dvh - 145px); max-height: calc(100dvh - 145px);">
+    <div class="relative w-full my-2 bg-black rounded-xl overflow-hidden p-2 box-border flex items-center justify-center flex-1 min-h-0">
       <div id="cropperWrapper" class="w-full h-full relative overflow-hidden flex items-center justify-center">
         <img id="imageToCrop" src="" alt="자르기 원본" class="block max-h-full max-w-full object-contain">
       </div>
     </div>
-    <div class="px-1 shrink-0 pb-1">
-      <div class="grid grid-cols-2 gap-2">
-        <button type="button" onclick="cancelCrop()" class="w-full bg-slate-800 active:scale-95 text-white font-black text-sm py-3 rounded-xl">취소</button>
+    <div class="px-1 shrink-0 pt-1">
+      <div class="grid grid-cols-2 gap-2 max-w-md mx-auto">
+        <button type="button" onclick="cancelCrop()" class="w-full bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-black text-sm py-3 rounded-xl">취소</button>
         <button type="button" onclick="confirmCrop()" class="w-full bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-black text-sm py-3 rounded-xl shadow-lg flex items-center justify-center gap-1.5">
           <i class="fa-solid fa-check"></i> <span>영역 자르기 완료</span>
         </button>
       </div>
     </div>
   </div>
-
-  <div class="w-full max-w-md mx-auto bg-white min-h-screen flex flex-col shadow-2xl relative border-x border-slate-200">
     <!-- 헤더 영역 -->
     <header class="bg-slate-900 text-white px-4 py-3 sticky top-0 z-40 flex items-center justify-between shadow-md">
       <div class="flex items-center gap-2.5 min-w-0 flex-1 pr-2">

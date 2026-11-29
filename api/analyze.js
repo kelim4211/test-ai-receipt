@@ -4,7 +4,7 @@ const TARGET_MODEL = 'gemini-3.6-flash';
 const SINGLE_ITEM_TIMEOUT_MS = 12000;
 
 const KNOWN_BRAND_OR_MAKER_REGEX =
-  /(?:CJ|백설|비비고|해찬들|농심|오뚜기|삼양|동원|오리온|롯데|해태|빙그레|매일|서울우유|남양|풀무원|사조|대상|청정원|광동|코카콜라|펩시|하이트|진로|카스|켈리|테라|소소한하루|피코크|노브랜드|다이소|올리브영|나이키|NIKE|다비치)/i;
+  /(?:CJ제일제당|CJ|백설|비비고|해찬들|농심|오뚜기|삼양|동원|오리온|롯데|해태|빙그레|매일|서울우유|남양|풀무원|사조|대상|청정원|광동|코카콜라|펩시|하이트|진로|카스|켈리|테라|소소한하루|피코크|노브랜드|다이소|올리브영|나이키|NIKE|다비치)/i;
 
 const STORE_NEEDED_REGEX = /(?:PB|자체|매장|점포|정육|청과|야채|과일|생선|반찬|도시락|김밥|빵|워크|홈피스)/i;
 
@@ -58,7 +58,11 @@ function isGroundedInSearchResult(ocr, coreKeyword, candidateName) {
   }
   if (candidateName === ocr) return true;
 
-  const normalizedCore = (coreKeyword || ocr)
+  const stripBrand = (str) =>
+    str.replace(/^(?:CJ제일제당|CJ|백설|비비고|해찬들|농심|오뚜기|삼양|동원|오리온|롯데|해태|빙그레|매일|서울우유|남양|풀무원|사조|대상|청정원|광동|코카콜라|펩시|하이트|진로|카스|켈리|테라|소소한하루|피코크|노브랜드|다이소|올리브영|나이키|NIKE|다비치안경|다비치)\s*/i, '');
+
+  const rawCoreWithoutBrand = stripBrand((coreKeyword || ocr).trim());
+  const normalizedCore = (rawCoreWithoutBrand || coreKeyword || ocr)
     .replace(/[^가-힣a-zA-Z0-9]/g, '')
     .toLowerCase();
 
@@ -69,10 +73,40 @@ function isGroundedInSearchResult(ocr, coreKeyword, candidateName) {
   if (!normalizedCore || !normalizedCandidate) return false;
   if (normalizedCandidate.includes(normalizedCore)) return true;
 
-  const prefixLen = Math.min(normalizedCore.length, 4);
-  for (let len = prefixLen; len >= 2; len--) {
-    const prefix = normalizedCore.slice(0, len);
-    if (normalizedCandidate.includes(prefix)) return true;
+  // 2글자 이하 짧은 핵심어는 접두어 일치 여부 확인
+  if (normalizedCore.length <= 2) {
+    return normalizedCandidate.includes(normalizedCore);
+  }
+
+  // 순서 유지 + 다중 음절(60% 이상) 커버리지 검증
+  // 예: '건그릴비엔' -> 후보 '더건강한그릴비엔나' 내에 ['건', '그', '릴', '비', '엔']이 순서대로 포함되는 비율 계산
+  let searchFromIdx = 0;
+  let orderedCharHits = 0;
+
+  for (let i = 0; i < normalizedCore.length; i++) {
+    const ch = normalizedCore[i];
+    const foundIdx = normalizedCandidate.indexOf(ch, searchFromIdx);
+    if (foundIdx !== -1) {
+      orderedCharHits += 1;
+      searchFromIdx = foundIdx + 1;
+    }
+  }
+
+  const orderedCharRatio = orderedCharHits / normalizedCore.length;
+
+  // 2글자 바이그램(조각) 일치 개수 확인 (우연한 단음절 일치 방지)
+  let bigramHits = 0;
+  const totalBigrams = normalizedCore.length - 1;
+  for (let i = 0; i < totalBigrams; i++) {
+    const bigram = normalizedCore.slice(i, i + 2);
+    if (normalizedCandidate.includes(bigram)) {
+      bigramHits += 1;
+    }
+  }
+
+  // 조건: 핵심 음절의 60% 이상이 순서대로 포함되고, 최소 1개 이상의 2글자 연속 음절(예: '그릴', '비엔')이 정확히 일치할 때 통과
+  if (orderedCharRatio >= 0.6 && bigramHits >= 1) {
+    return true;
   }
 
   return false;
@@ -93,10 +127,10 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
 
 [3~5단계 검색 및 선별 규칙]
 1. (넓은 검색) Google 검색 쿼리에는 용량·수량이나 가격을 섞지 말고, 핵심검색어("${queryKw}")(필요시 품목코드 "${codeText}" 보조 활용)만을 사용해 실제 쇼핑몰 상품 후보군을 넓게 검색하십시오.
-2. (단서 대조 선별) 검색된 여러 상품 후보 중, 분리된 검증단서(규격·수량: "${specText}", 품목코드: "${codeText}", 참고가격: "${priceText}")와 가장 잘 일치하는 실제 상품을 우선 특정하십시오. 끝이 잘린 규격 단서(예: '4g*')라도 앞부분 숫자·단위가 일치하는 후보를 우선 선택하십시오.
-3. (음절 및 영문·한글 표기 복원) 앞부분 핵심 단어와 끝부분 절단 음절(예: '로' -> '로즈마리', '생' -> '생강', '콩' -> '콩나물')이 이어지거나, 훼손된 영문·한글 모델명(예: 'MIDASM 워크 홈피스' -> '마이더스엠 워크 홈피스')에 대응하는 실제 쇼핑몰·공식 상품명이 확인되면 해당 정식 상품명을 채택하십시오.
+2. (규격·가격 교차 검증 선별) 검색된 여러 상품 후보 중, 분리된 검증단서(규격·수량: "${specText}", 품목코드: "${codeText}", 참고가격: "${priceText}")와 가장 잘 일치하는 실제 상품을 우선 특정하십시오. 규격(예: 280g)이나 참고가격과 현저히 어긋나는 다른 라인업 상품은 반드시 배제하십시오.
+3. (줄임말·음절 및 영문 표기 복원) 영수증 POS 특성상 앞·중간·끝 음절이 생략된 줄임말(예: 'CJ 건그릴비엔' -> 'CJ 더건강한 그릴비엔나', '피코크 오징어먹물 빠' -> '피코크 오징어먹물 빠에야', '로' -> '로즈마리')이나 훼손된 영문·한글 모델명(예: 'MIDASM 워크 홈피스' -> '마이더스엠 워크 홈피스')에 대응하는 실제 쇼핑몰·공식 상품명이 규격·가격 단서와 함께 확인되면 해당 정식 상품명을 채택하십시오.
 4. (순수 제품명 정제 반환) 특정된 상품명에서 [특가], 무료배송, 1+1, 최저가, 판매처 등 판촉 문구는 물론, 용량·중량·수량 표기(예: 280g, 500ml, x 2개, 2입 등)도 모두 제거하고 순수 정식 제품명 본명만 출력하십시오.
-5. (안전 폴백) 검색 결과에서 일치하는 실제 상품명을 전혀 찾지 못한 경우에만 원본제품명(${ocr})을 그대로 출력하십시오.
+5. (안전 폴백) 검색 결과에서 규격·단서와 일치하는 실제 상품명을 찾지 못한 경우에만 원본제품명(${ocr})을 그대로 출력하십시오.
 6. 설명, 번호, 따옴표, 줄바꿈 없이 오직 최종 제품명 한 줄만 출력하십시오.`;
 
   const controller = new AbortController();

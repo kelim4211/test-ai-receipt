@@ -109,6 +109,25 @@
     </div>
   </div>
 
+  <div id="definitionModal" class="fixed inset-0 z-50 bg-slate-950/75 hidden flex items-center justify-center p-4" onclick="closeDefinitionModal()">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-3.5 shadow-2xl border border-slate-200" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center text-xs font-black"><i class="fa-solid fa-book-open"></i></span>
+          <h3 id="definitionModalTitle" class="text-sm font-black text-slate-900">항목정의</h3>
+        </div>
+        <button type="button" onclick="closeDefinitionModal()" class="text-slate-400 hover:text-slate-700 p-1"><i class="fa-solid fa-xmark text-base"></i></button>
+      </div>
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1.5 text-xs">
+        <p id="definitionModalItem" class="font-black text-brand-800"></p>
+        <p id="definitionModalBody" class="text-slate-700 font-medium leading-relaxed whitespace-pre-wrap break-words"></p>
+      </div>
+      <button type="button" onclick="closeDefinitionModal()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-black text-xs py-2.5 rounded-xl transition">
+        닫기
+      </button>
+    </div>
+  </div>
+
   <div class="w-full max-w-md mx-auto bg-white min-h-screen flex flex-col shadow-2xl relative border-x border-slate-200">
     <header class="bg-slate-900 text-white px-4 py-3 sticky top-0 z-40 flex items-center justify-between shadow-md">
       <div class="flex items-center gap-2.5 min-w-0 flex-1 pr-2">
@@ -281,6 +300,29 @@
       if (!url || url.includes("정보없음") || url.includes("미확인")) return;
       const w = 480, h = 720;
       window.open(url, 'Popup', `width=${w},height=${h},top=${(window.screen.height-h)/2},left=${(window.screen.width-w)/2},scrollbars=yes,resizable=yes`);
+    }
+
+    function openDefinitionModal(item) {
+      const titleEl = document.getElementById('definitionModalTitle');
+      const itemEl = document.getElementById('definitionModalItem');
+      const bodyEl = document.getElementById('definitionModalBody');
+      const modalEl = document.getElementById('definitionModal');
+      if (!modalEl) return;
+
+      const codeLabel = (item?.categoryLabel || '').trim() || '분류코드 미확정';
+      const productTitle = (item?.productAi || item?.productOcr || '').trim();
+      const defText = (item?.codeDefinition || '').trim() || '해당 4자리 분류코드에 대한 소스파일 항목정의를 아직 찾지 못했습니다.';
+
+      if (titleEl) titleEl.textContent = `항목정의 (${codeLabel})`;
+      if (itemEl) itemEl.textContent = productTitle ? `대상 품목: ${productTitle}` : '';
+      if (bodyEl) bodyEl.textContent = defText;
+
+      modalEl.classList.remove('hidden');
+    }
+
+    function closeDefinitionModal() {
+      const modalEl = document.getElementById('definitionModal');
+      if (modalEl) modalEl.classList.add('hidden');
     }
 
     function extractPureBrand(raw) {
@@ -564,6 +606,12 @@
           productOcr: fallbackTitle,
           productAi: fallbackTitle,
           productSpec: '',
+          categoryCode: '',
+          categoryName: '',
+          secondaryCode: '',
+          secondaryName: '',
+          categoryLabel: '',
+          codeDefinition: '',
           productCode: '',
           totalPrice: String(merged.receiptTotal),
           discount: '0',
@@ -635,6 +683,7 @@
     async function refineAllProductsSequentially(products, sessionToken) {
       const scanBadge = document.getElementById('scanStatusBadge');
       const brandForSearch = extractPureBrand(currentShopName);
+      const shopContextForClassify = (currentShopName && currentShopName !== '정보없음') ? currentShopName : '';
       const loopStartTime = Date.now();
       const BATCH_SIZE = 6;
       let completedCount = 0;
@@ -645,9 +694,10 @@
         const aiLabelEl = document.getElementById(`productAiLabel_${index}`);
         const aiNameEl = document.getElementById(`productAiName_${index}`);
         const aiSpecEl = document.getElementById(`productAiSpec_${index}`);
+        const catBadgeEl = document.getElementById(`productCatBadge_${index}`);
 
         if (aiLabelEl) {
-          aiLabelEl.textContent = '제품명 [AI 복원중]';
+          aiLabelEl.textContent = '제품명 [AI 복원·분류중]';
           aiLabelEl.className = 'text-[10px] text-blue-600 font-bold';
         }
 
@@ -658,6 +708,7 @@
             body: JSON.stringify({
               mode: 'refine',
               brand: brandForSearch,
+              shopName: shopContextForClassify,
               item: {
                 productOcr: item.productOcr,
                 productCode: item.productCode || '',
@@ -672,6 +723,12 @@
             if (refineData?.productAi) products[index].productAi = refineData.productAi;
             if (refineData?.productSpec) products[index].productSpec = refineData.productSpec;
             if (refineData?.referenceUrl) products[index].referenceUrl = refineData.referenceUrl;
+            if (refineData?.categoryCode) products[index].categoryCode = refineData.categoryCode;
+            if (refineData?.categoryName) products[index].categoryName = refineData.categoryName;
+            if (refineData?.secondaryCode) products[index].secondaryCode = refineData.secondaryCode;
+            if (refineData?.secondaryName) products[index].secondaryName = refineData.secondaryName;
+            if (refineData?.categoryLabel) products[index].categoryLabel = refineData.categoryLabel;
+            if (refineData?.codeDefinition) products[index].codeDefinition = refineData.codeDefinition;
           }
         } catch (err) {}
 
@@ -690,6 +747,15 @@
             aiSpecEl.classList.add('hidden');
           }
         }
+        if (catBadgeEl) {
+          const catText = (products[index].categoryLabel || '').trim();
+          if (catText) {
+            catBadgeEl.textContent = `분류코드 ${catText}`;
+            catBadgeEl.classList.remove('hidden');
+          } else {
+            catBadgeEl.classList.add('hidden');
+          }
+        }
         if (aiLabelEl) {
           aiLabelEl.textContent = '제품명 [AI 복원완료]';
           aiLabelEl.className = 'text-[10px] text-rose-600 font-bold';
@@ -697,7 +763,7 @@
 
         completedCount += 1;
         if (scanBadge) {
-          scanBadge.innerText = `● 전 품목 병렬 복원 중 (${completedCount}/${products.length})`;
+          scanBadge.innerText = `● 전 품목 병렬 복원·분류 중 (${completedCount}/${products.length})`;
           scanBadge.className = 'text-[11px] bg-indigo-50 text-indigo-700 border border-indigo-300 font-extrabold px-2.5 py-0.5 rounded-full';
         }
       };
@@ -711,7 +777,7 @@
       }
 
       if (sessionToken === activeSessionToken && scanBadge) {
-        scanBadge.innerText = '● 분석 및 복원 완료';
+        scanBadge.innerText = '● 분석·복원·분류 완료';
         scanBadge.className = 'text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-300 font-extrabold px-2.5 py-0.5 rounded-full';
       }
     }
@@ -779,17 +845,25 @@
         const card = document.createElement('div');
         card.className = "bg-white border-2 border-slate-200 rounded-2xl p-3.5 space-y-3 shadow-sm text-xs";
         card.innerHTML = `
-          <div class="flex items-center justify-between border-b border-slate-100 pb-2 gap-2">
-            <div class="flex items-center gap-1.5 min-w-0 flex-1">
-              <span class="font-bold text-slate-700">품목 ${index + 1}</span>
+          <div class="flex items-start justify-between border-b border-slate-100 pb-2 gap-2">
+            <div class="flex items-center gap-1.5 min-w-0 flex-1 pt-0.5">
+              <span class="font-bold text-slate-700 shrink-0">품목 ${index + 1}</span>
               <span class="text-slate-500 truncate">${initialName}</span>
             </div>
-            <button type="button" class="search-action-btn bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-[11px] font-black py-1.5 px-3 rounded-xl flex items-center gap-1.5 shadow-xs transition active:scale-95 shrink-0">
-              <i class="fa-solid fa-magnifying-glass text-brand-600"></i> 제품검색
-            </button>
+            <div class="flex flex-col items-end gap-1.5 shrink-0">
+              <button type="button" class="search-action-btn bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-[11px] font-black py-1.5 px-3 rounded-xl flex items-center gap-1.5 shadow-xs transition active:scale-95">
+                <i class="fa-solid fa-magnifying-glass text-brand-600"></i> 제품검색
+              </button>
+              <button type="button" class="definition-action-btn bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-black py-1.5 px-3 rounded-xl flex items-center gap-1.5 shadow-xs transition active:scale-95">
+                <i class="fa-solid fa-book-open text-emerald-600"></i> 항목정의
+              </button>
+            </div>
           </div>
           <div class="bg-slate-50 p-2 rounded-xl border border-slate-100 space-y-1">
-            <span id="productAiLabel_${index}" class="text-[10px] text-slate-900 font-bold">제품명 [AI 복원]</span>
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span id="productAiLabel_${index}" class="text-[10px] text-slate-900 font-bold">제품명 [AI 복원]</span>
+              <span id="productCatBadge_${index}" class="hidden text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 font-extrabold px-2 py-0.5 rounded-full"></span>
+            </div>
             <p id="productAiName_${index}" class="font-black text-slate-900 text-sm">${initialName}</p>
             <p id="productAiSpec_${index}" class="hidden text-[11px] text-slate-600 font-medium"></p>
           </div>
@@ -800,6 +874,7 @@
           </div>
         `;
         card.querySelector('.search-action-btn').onclick = () => openCompactPopup(getSmartSearchURL(item));
+        card.querySelector('.definition-action-btn').onclick = () => openDefinitionModal(item);
         fragment.appendChild(card);
       });
       cardListContainer.appendChild(fragment);

@@ -43,12 +43,8 @@ function buildOptimizedQuery(coreKeyword, brandCtx, productCode) {
   const cleanCode = (productCode || '').trim();
   const hasBrand = KNOWN_BRAND_PATTERN.test(coreKeyword);
 
-  if (hasBrand) {
-    return coreKeyword;
-  }
-
   const parts = [];
-  if (cleanBrand && cleanBrand !== '없음' && cleanBrand !== '정보없음' && !coreKeyword.includes(cleanBrand)) {
+  if (!hasBrand && cleanBrand && cleanBrand !== '없음' && cleanBrand !== '정보없음' && !coreKeyword.includes(cleanBrand)) {
     parts.push(cleanBrand);
   }
   parts.push(coreKeyword);
@@ -136,11 +132,12 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
 반드시 Google 검색 도구를 실행하여 국내 쇼핑몰 및 가격비교·브랜드몰에 실제로 존재하는 상품 중 가장 일치도가 높은 상품을 찾으십시오.
 
 [검색 및 발췌 원칙]
-1. (핵심 키워드 검색) 핵심 검색어("${queryKw}")를 사용해 실제 판매 상품 후보군을 검색하십시오. (원문에 명확한 브랜드가 있으면 상표/브랜드 중심으로 검색하고, 브랜드가 없으면 상호·고유제품명·품번 단서를 활용해 특정하십시오.)
-2. (쇼핑·가격비교 최우선 및 온전한 명칭 발췌) 검색 결과 중 일치도가 가장 높은 항목을 선택하되, 쇼핑·가격비교 영역에서 통용되는 온전한 정식 제품명 전체를 발췌하십시오. 영수증 글자가 잘렸거나 줄여진 경우 실제 상품명의 전체 명칭을 복원하십시오.
-3. (규격·수량·판촉 문구 제외) 발췌한 제품명에서 수량, 중량, 용량, 입수, 규격(예: 45g, 100g, 500ml, x2, 4개입 등)과 [특가], 무료배송, 1+1, 행사 같은 판촉 문구만 제거하고 **순수한 제품명 전체**를 반환하십시오. 단, 제품 고유명칭의 일부인 단어(예: 바, 콘, 컵, 스틱, 볼 등)는 임의로 빼지 마십시오.
-4. (안전 폴백) 검색 결과에서 일치하는 실제 상품명을 찾지 못한 경우에만 원본 핵심명칭(${coreKeyword || ocr})을 출력하십시오.
-5. 설명, 번호, 따옴표, 줄바꿈, URL 없이 최종 순수 제품명 한 줄만 출력하십시오.`;
+1. (핵심 키워드 및 품번 검색) 핵심 검색어("${queryKw}")를 사용해 실제 판매 상품 후보군을 검색하십시오. 품번("${codeText}")이 있는 경우 품번을 최우선 식별 단서로 활용하십시오.
+2. (다건 검색 결과 선택 우선순위) 검색 결과가 여러 개 노출될 때는 반드시 **[① 품번 일치 → ② 용량·수량(규격 단서) 일치 → ③ 브랜드·옵션(색상·맛·형태) 일치]** 순으로 가장 근접한 단일 상품을 선택하십시오. 같은 계열 상품이라도 품번 끝자리나 용량·옵션이 다르면(예: 300ml vs 750ml) 규격 단서("${specText}") 및 참고가격("${priceText}")과 대조해 다른 옵션 상품을 배제하십시오.
+3. (쇼핑·가격비교 최우선 및 온전한 명칭 발췌) 선택된 상품에 대해 쇼핑·가격비교 영역에서 통용되는 온전한 정식 제품명 전체를 발췌하십시오. 영수증 글자가 잘렸거나 줄여진 경우 검색 결과에 근거해 실제 상품명의 전체 명칭을 복원하십시오.
+4. (규격·수량·판촉 문구 제외) 발췌한 제품명에서 수량, 중량, 용량, 입수, 규격(예: 45g, 100g, 500ml, x2, 4개입 등)과 [특가], 무료배송, 1+1, 행사 같은 판촉 문구만 제거하고 **순수한 제품명 전체**를 반환하십시오. 단, 제품 고유명칭의 일부인 단어(예: 바, 콘, 컵, 스틱, 볼 등)는 임의로 빼지 마십시오.
+5. (안전 폴백) 검색 결과에서 일치하는 실제 상품명을 찾지 못한 경우에만 원본 핵심명칭(${coreKeyword || ocr})을 출력하십시오.
+6. 설명, 번호, 따옴표, 줄바꿈, URL 없이 최종 순수 제품명 한 줄만 출력하십시오.`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), SINGLE_ITEM_TIMEOUT_MS);
@@ -159,7 +156,7 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
         },
         contents: [{
           parts: [{
-            text: `핵심검색어="${queryKw}" | 핵심제품명="${coreKeyword}" | 제외대상규격="${specText}" | 품번="${codeText}" | 참고가격="${priceText}" | 원본OCR="${ocr}"`
+            text: `핵심검색어="${queryKw}" | 핵심제품명="${coreKeyword}" | 규격단서="${specText}" | 품번="${codeText}" | 참고가격="${priceText}" | 원본OCR="${ocr}"`
           }]
         }]
       })

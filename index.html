@@ -118,8 +118,7 @@
         </div>
         <button type="button" onclick="closeDefinitionModal()" class="text-slate-400 hover:text-slate-700 p-1"><i class="fa-solid fa-xmark text-base"></i></button>
       </div>
-      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1.5 text-xs max-h-[60vh] overflow-y-auto">
-        <p id="definitionModalItem" class="font-black text-brand-800"></p>
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 text-xs max-h-[60vh] overflow-y-auto">
         <p id="definitionModalBody" class="text-slate-800 font-medium leading-relaxed whitespace-pre-wrap break-words"></p>
       </div>
       <button type="button" onclick="closeDefinitionModal()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-black text-xs py-2.5 rounded-xl transition">
@@ -314,23 +313,7 @@
       return fallbackLabel ? `<span class="text-red-600">${fallbackLabel}</span>` : '';
     }
 
-    function openDefinitionModal(item) {
-      const titleEl = document.getElementById('definitionModalTitle');
-      const itemEl = document.getElementById('definitionModalItem');
-      const bodyEl = document.getElementById('definitionModalBody');
-      const modalEl = document.getElementById('definitionModal');
-      if (!modalEl) return;
-
-      const codeLabel = (item?.categoryLabel || '').trim() || '분류코드 미확정';
-      const productTitle = (item?.productAi || item?.productOcr || '').trim();
-      const defText = (item?.codeDefinition || '').trim() || '해당 4자리 분류코드에 대한 소스파일 항목정의를 아직 찾지 못했습니다.';
-
-      if (titleEl) titleEl.textContent = `항목정의 (${codeLabel})`;
-      if (itemEl) itemEl.textContent = productTitle ? `대상 품목: ${productTitle}` : '';
-      if (bodyEl) bodyEl.textContent = defText;
-
-      modalEl.classList.remove('hidden');
-    }
+    openDefinitionModal
 
     function closeDefinitionModal() {
       const modalEl = document.getElementById('definitionModal');

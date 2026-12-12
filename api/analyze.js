@@ -34,7 +34,7 @@ const CODE_DEFINITIONS = {
   '1125': '기타생육(ND): 오리고기·말고기·염소고기 등 기타 생육 및 부산물.',
   '1130': '소시지(ND): 비엔나·프랑크·혼합소시지 등 훈연·가공 소시지.',
   '1135': '햄 및 베이컨(ND): 햄·베이컨·햄통조림 등 염장·훈연 육류가공품.',
-  '1145': '기타육류가공품(ND): 냉동돈가스·양념갈비/불고기·닭꼬치·치킨·삶은족발·육수·한약재 첨가 즙. (× 배달 치킨/족발 → 7515)',
+  '1145': '기타육류가공품(ND): 냉동돈가스·양념갈비/불고기·닭꼬치·치킨·닭발/무뼈닭발·삶은족발·육수.',
   '1153': '바다어류(ND): 갈치·고등어·꽁치·연어·참치·광어·도미 등 신선·냉장·냉동 바다어류(회 포함).',
   '1155': '연체동물류(ND): 오징어·낙지·문어·주꾸미·꼴뚜기 등 신선·냉장·냉동 연체동물. (× 삶은 것 → 1195)',
   '1157': '갑각류(ND): 꽃게·대게·킹크랩·새우·랍스터 등 신선·냉장·냉동 갑각류. (× 삶은 것 → 1195)',
@@ -96,7 +96,7 @@ const CODE_DEFINITIONS = {
   '1480': '파(ND): 대파·쪽파 등.',
   '1484': '양파(ND): 양파·자색양파 등. (× 양파즙 → 1720)',
   '1488': '마늘(ND): 깐마늘·통마늘·다진마늘·마늘쫑·풋마늘 등. (× 건마늘·마늘가루·흑마늘 → 1495)',
-  '1492': '기타채소(ND): 피망·파프리카·브로콜리·쑥갓·미나리/나물류·숙주·우엉·연근·래디쉬·여주·냉동야채믹스 등 신선채소.',
+  '1492': '기타채소(ND): 피망·파프리카·브로콜리·쑥갓·숙주나물·우엉·연근·래디쉬·여주·냉동야채믹스 등 신선채소.',
   '1495': '채소가공품(ND): 단순절임(장아찌·단무지·절인배추)·건나물·채소통조림·채소가루/환·채소진액·곤약면.',
   '1520': '김(ND): 마른김·구운김·돌김·양념김 등 모든 김. (× 김자반·양념부침 반찬 → 1685)',
   '1530': '미역(ND): 물미역·마른미역·염장미역. (× 즉석미역국 → 1690)',
@@ -398,57 +398,106 @@ const CLASSIFICATION_CHUNKS = [
   },
   {
     id: 'food_bakery_meat_fish',
-    keywords: ['빵', '식빵', '케이크', '떡', '도넛', '샌드위치', '쇠고기', '소고기', '돼지고기', '닭고기', '소시지', '햄', '베이컨', '생선', '어묵', '맛살', '참치', '멸치', '오징어', '새우', '계란', '달걀', '우유', '치즈', '요구르트', '두유', '식용유', '참기름'],
-    text: '[01. 식료품-빵/육류/수산/유제품/유지] 1085 케이크(통케이크·롤케이크, 아이스크림케이크→1585, 떡케이크→1097, 카페 주문 조각케이크→7560), 1092 식빵 및 기타빵(제과점·마트 판매 식빵·바게트·크루아상·단팥빵·도넛·공장제 샌드위치/햄버거, 식당·패스트푸드점 조리식→7515), 1097 떡. 1110 쇠고기, 1115 돼지고기, 1120 닭고기, 1125 기타생육. 1130 소시지, 1135 햄 및 베이컨, 1145 기타육류가공품(냉동돈가스·마트/편의점 치킨·족발·닭꼬치·육수). 1153~1161 신선수산동물(회·생선·오징어·새우·조개), 1174~1184 염건수산동물(북어·굴비·마른멸치·마른오징어·간고등어), 1186 어묵, 1188 맛살, 1190 수산동물통조림, 1192 젓갈(반찬용 젓갈→1685), 1195 기타수산동물가공품. 1210 우유(가향·초코·바나나·커피우유 포함, 발효유→1225), 1215 분유, 1220 치즈, 1225 요구르트, 1230 두유, 1245 기타우유가공품, 1250 알 및 알가공품. 1257 참기름 및 들기름, 1265 기타식물성식용유, 1280 버터 및 기타유지류.'
+    keywords: ['빵', '식빵', '케이크', '떡', '도넛', '샌드위치', '쇠고기', '소고기', '돼지고기', '닭고기', '닭발', '소시지', '햄', '베이컨', '생선', '어묵', '맛살', '참치', '멸치', '오징어', '새우', '계란', '달걀', '우유', '치즈', '요구르트', '두유', '식용유', '참기름'],
+    text: '[01. 식료품-빵/육류/수산/유제품/유지] 1085 케이크(통케이크·롤케이크, 아이스크림케이크→1585, 떡케이크→1097, 카페 주문 조각케이크→7560), 1092 식빵 및 기타빵(제과점·마트 판매 식빵·바게트·크루아상·단팥빵·도넛·공장제 샌드위치/햄버거, 식당·패스트푸드점 조리식→7515), 1097 떡. 1110 쇠고기, 1115 돼지고기, 1120 닭고기, 1125 기타생육. 1130 소시지, 1135 햄 및 베이컨, 1145 기타육류가공품(냉동돈가스·양념갈비/불고기·닭꼬치·치킨·닭발/무뼈닭발·삶은족발·육수). 1153~1161 신선수산동물, 1174~1184 염건수산동물, 1186 어묵, 1188 맛살, 1190 수산동물통조림, 1192 젓갈(반찬용 젓갈→1685), 1195 기타수산동물가공품. 1210 우유, 1215 분유, 1220 치즈, 1225 요구르트, 1230 두유, 1245 기타우유가공품, 1250 알 및 알가공품. 1257 참기름 및 들기름, 1265 기타식물성식용유, 1280 버터 및 기타유지류.'
   },
   {
     id: 'food_produce_snack_condiment_ready',
-    keywords: ['과일', '사과', '배', '바나나', '딸기', '포도', '채소', '배추', '양파', '마늘', '감자', '고구마', '버섯', '김', '미역', '설탕', '잼', '꿀', '초콜릿', '사탕', '젤리', '껌', '아이스크림', '과자', '비스킷', '스낵', '간장', '된장', '고추장', '소스', '케첩', '마요네즈', '조미료', '죽', '이유식', '김치', '반찬', '만두', '피자', '도시락', '김밥', '즉석', '밀키트'],
-    text: '[01. 식료품-과일/채소/해조/과자/조미/기타/즉석] 1305~1360 과일, 1365 과일가공품(통조림·건과일·과일탕후루·아몬드/믹스넛). 1404~1492 채소, 1495 채소가공품(단순절임·건나물·채소가루/진액). 1520 김, 1530 미역, 1540 기타해조류. 1555 설탕, 1560 잼·꿀·조청, 1565 초콜릿(초코볼·초코스틱·초코바 등 가공과자→1592), 1570 사탕 및 젤리, 1580 껌, 1585 아이스크림, 1592 한과 및 기타과자(비스킷·스낵·칩·파이·팝콘·시즈닝견과). 1605~1665 조미식품(고춧가루·소금·간장·된장·고추장·카레·식초·케첩·마요네즈/드레싱·혼합조미료·소스/양념). 1670 죽 및 스프(식당 구입 죽→7515), 1675 이유식, 1680 김치, 1685 반찬류(조리된 반찬·전·무침·조림), 1690 즉석·동결식품(마트·편의점 진열 도시락·삼각김밥·김밥·냉동만두/피자·레토르트 혼합식·즉석샐러드), 1695 기타미분류식품(조리 전 혼합재료·밀키트·혼합선물세트).'
+    keywords: ['과일', '사과', '배', '바나나', '딸기', '포도', '채소', '배추', '양파', '마늘', '감자', '고구마', '버섯', '콩나물', '숙주', '김', '미역', '설탕', '잼', '꿀', '초콜릿', '사탕', '젤리', '껌', '아이스크림', '과자', '비스킷', '스낵', '간장', '된장', '고추장', '소스', '케첩', '마요네즈', '조미료', '죽', '이유식', '김치', '반찬', '만두', '피자', '도시락', '김밥', '즉석', '밀키트'],
+    text: '[01. 식료품-과일/채소/해조/과자/조미/기타/즉석] 1305~1360 과일(1340 참외·멜론·머스크멜론·감로멜론), 1365 과일가공품. 1404~1492 채소(1452 콩나물, 1492 기타채소·숙주나물), 1495 채소가공품. 1520 김, 1530 미역, 1540 기타해조류. 1555 설탕, 1560 잼·꿀·조청, 1565 초콜릿, 1570 사탕 및 젤리, 1580 껌, 1585 아이스크림, 1592 한과 및 기타과자. 1605~1665 조미식품. 1670 죽 및 스프, 1675 이유식, 1680 김치, 1685 반찬류, 1690 즉석·동결식품(마트·편의점 진열 도시락·삼각김밥·김밥·냉동만두/피자·레토르트 혼합식·즉석샐러드), 1695 기타미분류식품(조리 전 혼합재료·밀키트·혼합선물세트).'
   },
   {
     id: 'food_beverage_health_alcohol',
     keywords: ['커피', '원두', '차', '녹차', '홍차', '콤부차', '주스', '생수', '물', '콜라', '사이다', '탄산', '음료', '이온음료', '숙취', '비타민', '영양제', '홍삼', '인삼', '콜라겐', '프로바이오틱스', '맥주', '흑맥주', '소주', '와인', '막걸리', '위스키', '하이볼', '담배', '전자담배'],
-    text: '[01·02. 비주류음료/건강보조/주류·담배] 1710 커피(소매 원두·커피믹스·캔/병커피음료; 카페 주문 커피→7560), 1715 차(소매 녹차·홍차·허브차·콤부차·과일청; 카페 주문 차→7560). 1720 과일 및 야채주스(과즙·채소즙·ABC주스), 1725 생수(먹는샘물), 1730 청량음료(콜라·사이다·탄산음료·가향탄산수), 1740 기타음료수(이온음료·기능성/숙취해소음료·곡물음료·어린이음료). 1745 인삼(홍삼제품), 1747 영양보조제(비타민·영양제·콜라겐·프로바이오틱스·환/알약 숙취해소제). 1800 소주(과일향소주 포함), 1810 와인 및 과일주, 1820 맥주(흑맥주·밀맥주·발포주·무알콜맥주 포함; 주점 음주→7560), 1830 막걸리, 1840 양주(위스키·보드카·럼·진), 1850 기타주류(하이볼캔·혼합알코올음료·약주/청주), 1900 담배(궐련·전자담배카트리지; 전자담배기기→8190).'
+    text: '[01·02. 비주류음료/건강보조/주류·담배] 1710 커피, 1715 차, 1720 과일 및 야채주스, 1725 생수, 1730 청량음료, 1740 기타음료수, 1745 인삼, 1747 영양보조제, 1800 소주, 1810 와인 및 과일주, 1820 맥주, 1830 막걸리, 1840 양주, 1850 기타주류, 1900 담배.'
   },
   {
     id: 'clothing_housing_appliances',
     keywords: ['옷', '의류', '셔츠', '바지', '치마', '자켓', '코트', '점퍼', '운동복', '교복', '속옷', '내의', '잠옷', '양말', '스타킹', '모자', '장갑', '세탁', '수선', '신발', '구두', '운동화', '슬리퍼', '월세', '관리비', '전기', '수도', '가스', '쓰레기봉투', '종량제', '부탄가스', '가구', '침대', '책상', '의자', '조명', '이불', '침구', '수건', '커튼', '가전', '냉장고', '세탁기', '청소기', '에어컨', '선풍기', '전자레인지'],
-    text: '[03·04·05. 의류·신발/주거·광열/가구·가전] 2012 남성용 외의, 2014 여성용 외의, 2055 운동복, 2060 아동용 외의, 2080 교복, 2110~2130 내의, 2205 양말 및 스타킹, 2210 모자, 2222 실류 및 기타의복관련품(장갑·스카프·벨트), 2232 의복수선 및 세탁료. 2245 아동화, 2250 구두, 2255 운동화, 2260 기타신발(슬리퍼·샌들·장화). 2510 월세, 2725 수선재료 및 보안장비, 2770 설비·수리서비스, 2810 상하수도료, 2830 쓰레기처리(종량제봉투·음식물스티커), 2860 공동주택관리비, 2910 전기료, 2920 도시가스, 2930 LPG연료, 2995 경유 및 기타연료비(부탄가스·숯·장작). 3005~3095 가구 및 조명, 3110 카페트·매트, 3210 침구류, 3220 수건, 3230 커튼, 3305~3390 가전 및 가정용기기, 3510 가정용기기 및 가전서비스(수리·설치·렌탈).'
+    text: '[03·04·05. 의류·신발/주거·광열/가구·가전] 2012~2265 의류·신발 및 관련서비스, 2510~2995 주거·수도·광열(2830 쓰레기처리, 2995 부탄가스/기타연료), 3005~3510 가구·실내장식·가정용섬유·가전·가전서비스.'
   },
   {
     id: 'household_kitchen_cleaning_consumables',
     keywords: ['식기', '접시', '그릇', '젖병', '컵', '텀블러', '냄비', '후라이팬', '칼', '수저', '밀폐용기', '도시락통', '건전지', '공구', '멀티탭', '세제', '섬유유연제', '청소', '수세미', '고무장갑', '걸레', '크리너', '롤크리너', '전구', '락스', '방향제', '탈취제', '랩', '호일', '지퍼백', '봉투', '테이프', '시트지', '물티슈'],
-    text: '[05. 가정용품·가사소모품] 3610 식기류(공기·접시·젖병, 1회용식기→3890, 대형보관용기→3690), 3620 컵 및 다기(머그컵·유리컵·텀블러), 3635 솥과 냄비, 3640 후라이팬, 3660 칼 및 수저류, 3690 기타주방용품(밀폐용기·주방가위·국자·도마·행주/테이블매트). 3730 건전지(범용건전지·충전지), 3790 기타소형공구 및 가사용품(비전동소형공구·멀티탭·수납정리함·보온보냉백). 3810 세탁용 세제(세탁세제·섬유유연제·표백제), 3820 세탁·청소용구(수세미·고무장갑·걸레·빗자루·청소솔·비동력청소기), 3830 전구, 3840 주방 및 청소용세제(식기세제·락스·욕실/변기세제·청소세제), 3850 살충약품 및 용품, 3890 기타가사소모품(방향제·탈취제·방습제·랩·호일·지퍼백·비닐/종이백·테이프크리너/롤크리너·박스테이프·시트지·리폼시트).'
+    text: '[05. 가정용품·가사소모품] 3610 식기류, 3620 컵 및 다기, 3635 솥과 냄비, 3640 후라이팬, 3660 칼 및 수저류, 3690 기타주방용품, 3710~3790 가정용공구 및 기타(3730 건전지, 3790 기타소형공구 및 가사용품), 3810 세탁용 세제, 3820 세탁·청소용구, 3830 전구, 3840 주방 및 청소용세제, 3850 살충약품 및 용품, 3890 기타가사소모품.'
   },
   {
     id: 'health_personal_leisure_stationery',
     keywords: ['약', '감기약', '파스', '밴드', '마스크', '생리대', '안경', '렌즈', '병원', '의원', '치과', '한의원', '약국', '칫솔', '치약', '비누', '샴푸', '린스', '바디워시', '화장지', '티슈', '화장품', '스킨', '로션', '선크림', '립', '면도기', '면봉', '치실', '손세정제', '미용실', '이발', '목욕', '가방', '지갑', '우산', '장난감', '완구', '운동', '캠핑', '반려동물', '사료', '책', '노트', '펜', '볼펜', '스티커', '문구'],
-    text: '[06·09·12. 보건/위생·미용/오락·문구] 4010 처방양약, 4020 판매양약(일반의약품), 4030 한약 및 한약재, 4060 보건의료 소모품(밴드·마스크·생리대·기저귀·식염수), 4070 안경 및 콘택트, 4090 기타보건의료기구, 4110 일반병의원외래비, 4120 한방병원외래비, 4130 치과외래비. 8005 목욕료, 8010 이미용료(미용실·이발소), 8020 이미용기기(드라이기·고데기), 8025 칫솔, 8030 치약, 8035 세면비누·핸드워시, 8040 샴푸 및 린스·바디클렌저, 8045 화장지(두루마리·갑티슈·일반물티슈·키친타올), 8050 화장품(기초·메이크업·향수·로션·선크림), 8090 기타이미용용품(면도기·면봉·치실·화장솜·손세정제·염색약·세면세트). 8130 장신구, 8140 가방(핸드백·지갑·파우치), 8190 기타개인용품(우산·양산·머리핀·라이터). 5221 일반장난감, 5222 취미용품, 5230 등산낚시캠핑용품, 5240 운동용품, 5275 반려동물관련용품(사료·간식·배변/위생용품). 5335 공연 및 극장(영화관람료), 5407 참고서 및 학습교재, 5425 기타종이서적, 5426 기타전자서적, 5445 종이문구류(노트·스케치북·편지지·봉투), 5450 필기 및 미술용품(펜·연필·물감·크레파스), 5455 기타문구류(지우개·풀·자·가위·투명테이프·파일·문구스티커·화이트).'
+    text: '[06·09·12. 보건/위생·미용/오락·문구] 4010~4200 보건, 5211~5490 오락·문화(장난감/취미/캠핑/운동/반려동물/서적/문구/여행), 8005~8290 이미용서비스·위생 및 이미용용품·장신구·기타개인용품·복지시설.'
   },
   {
     id: 'transport_telecom_education_services',
     keywords: ['주유', '휘발유', '경유', '가스충전', '주차', '통행료', '하이패스', '세차', '타이어', '정비', '버스', '지하철', '택시', '기차', 'ktx', '항공', '교통카드', '택배', '배달비', '배달료', '우편', '통신', '휴대폰', '인터넷', 'ott', '넷플릭스', '유튜브', '학원', '등록금', '수업료', '보험', '수수료'],
-    text: '[07·08·10·12. 교통·통신·교육·기타서비스] 4705 차량부품 및 운송기구 관련용품(타이어·와이퍼·워셔액·차량용방향제), 4710 유지 및 수리비(정비·세차), 4715 휘발유, 4720 차량용 경유, 4725 차량용 LPG, 4745 기타연료(전기차충전·엔진오일), 4760 주차료, 4765 통행료, 4790 기타개인교통(대리운전), 4810 기차, 4820 지하철, 4830 시내버스, 4840 시외버스, 4850 택시, 4870 교통카드 이용, 4890 일반화물 운송 및 보관(택배·퀵·음식배달비), 4910 우편서비스. 4930 이동전화기기 등, 4960 이동전화 요금, 4970 인터넷 사용료, 5018 시청각 콘텐츠 및 스트리밍(OTT·음원구독). 6010~6080 정규교육, 6105~6505 학생학원교육, 6610~6630 성인학원교육. 7910 금융수수료, 8610 일반수수료, 8725 팁 및 기타서비스(복사·제본·포장비).'
+    text: '[07·08·10·12. 교통·통신·교육·기타서비스] 4510~4910 교통·운송(4890 택배·퀵·음식배달비), 4920~5029 정보통신, 6010~6740 교육, 7810~7910 보험·금융수수료, 8610~8725 일반/법무/응시/혼례장제/팁 및 기타서비스.'
   }
 ];
+
+function getOfficialNameFromDefinition(code) {
+  const def = CODE_DEFINITIONS[code];
+  if (!def) return '';
+  return def.split(':')[0].replace(/\((?:ND|SD|D|S)\)\s*$/i, '').trim();
+}
 
 function formatCodeWithName(code, rawName) {
   const cleanCode = (code || '').replace(/[^0-9]/g, '').slice(0, 4);
   if (!cleanCode) return '';
-  const def = CODE_DEFINITIONS[cleanCode] || '';
-  const defName = def ? def.split(':')[0].replace(/\((?:ND|SD|D|S)\)\s*$/i, '').trim() : '';
-  const cleanName = (rawName || '').replace(/^[-:|]+/, '').trim() || defName;
+  const officialName = getOfficialNameFromDefinition(cleanCode);
+  const cleanName = officialName || (rawName || '').replace(/^[-:|]+/, '').trim();
   return cleanName ? `${cleanCode}(${cleanName})` : cleanCode;
+}
+
+function findMatchingCodeDefinitions(combinedSignals, maxItems = 8) {
+  const tokens = combinedSignals
+    .split(/[^가-힣a-zA-Z0-9]+/)
+    .map((t) => t.trim().toLowerCase())
+    .filter((t) => t.length >= 2);
+
+  if (tokens.length === 0) return [];
+
+  const matched = [];
+  for (const [code, defText] of Object.entries(CODE_DEFINITIONS)) {
+    const lowerDef = defText.toLowerCase();
+    let hitCount = 0;
+    const hitTerms = [];
+
+    for (const token of tokens) {
+      if (lowerDef.includes(token)) {
+        hitCount += 1;
+        hitTerms.push(token);
+      }
+    }
+
+    if (hitCount > 0) {
+      matched.push({
+        code,
+        defText,
+        hitCount,
+        hitTerms: [...new Set(hitTerms)]
+      });
+    }
+  }
+
+  matched.sort((a, b) => b.hitCount - a.hitCount || a.code.localeCompare(b.code));
+  return matched.slice(0, maxItems);
 }
 
 function getCodeDefinitionText(code, categoryName) {
   const cleanCode = (code || '').replace(/[^0-9]/g, '').slice(0, 4);
   if (!cleanCode) return '';
-  if (CODE_DEFINITIONS[cleanCode]) return CODE_DEFINITIONS[cleanCode];
-  return categoryName
-    ? `${cleanCode}(${categoryName}): 2026년 가계동향조사 항목분류 기준 코드.`
-    : `${cleanCode}: 2026년 가계동향조사 항목분류 기준 코드.`;
+
+  const baseDef = CODE_DEFINITIONS[cleanCode]
+    ? CODE_DEFINITIONS[cleanCode]
+    : (categoryName
+        ? `${cleanCode}(${categoryName}): 항목분류집 기준 코드`
+        : `${cleanCode}: 항목분류집 기준 코드`);
+
+  const relatedChunks = CLASSIFICATION_CHUNKS
+    .filter((chunk) => chunk.text.includes(cleanCode))
+    .map((chunk) => chunk.text);
+
+  if (relatedChunks.length === 0) return baseDef;
+  return `${baseDef}\n\n[관련 지침·경계 조각]\n${relatedChunks.join('\n')}`;
 }
 
 function selectRelevantRuleChunks(productName, productSpec, ocr, shopCtx) {
@@ -479,9 +528,22 @@ function selectRelevantRuleChunks(productName, productSpec, ocr, shopCtx) {
         matchedKeywords: []
       }));
 
+  const defMatches = findMatchingCodeDefinitions(combinedSignals, 8);
+  const chunkText = topEntries.map((e) => e.chunk.text).join('\n');
+  const defTextSection = defMatches.length > 0
+    ? `\n[CODE_DEFINITIONS 일치 항목]\n${defMatches.map((m) => `${m.code}: ${m.defText}`).join('\n')}`
+    : '';
+
+  const allKeywords = [
+    ...new Set([
+      ...topEntries.flatMap((e) => e.matchedKeywords),
+      ...defMatches.flatMap((m) => m.hitTerms)
+    ])
+  ];
+
   return {
-    ruleContext: topEntries.map((e) => e.chunk.text).join('\n'),
-    matchedKeywords: [...new Set(topEntries.flatMap((e) => e.matchedKeywords))]
+    ruleContext: `${chunkText}${defTextSection}`,
+    matchedKeywords: allKeywords
   };
 }
 
@@ -548,8 +610,7 @@ function extractGroundingReferences(data) {
 
   return {
     referenceUrl: refs[0]?.uri || '',
-    referenceTitle: refs[0]?.title || '',
-    references: refs.slice(0, 5)
+    hasEvidence: refs.length > 0
   };
 }
 
@@ -603,7 +664,7 @@ async function classifyWithRetrievedChunks(apiUrl, productName, productSpec, ocr
       body: JSON.stringify({
         system_instruction: {
           parts: [{
-            text: `2026년 가계동향조사 항목분류 매칭기입니다. 상호(매장 업종 성격), 복원 제품명, 제품특성(용도·재질·형태)과 종합 키워드를 제공된 지침·사례 조각과 대조하여 가장 적합한 4자리 입력코드와 항목명을 선택하십시오.
+            text: `2026년 가계동향조사 항목분류 매칭기입니다. 상호(매장 업종 성격), 복원 제품명, 제품특성(용도·재질·형태)과 종합 키워드를 제공된 지침·사례·코드정의 조각과 대조하여 가장 적합한 4자리 입력코드와 항목명을 선택하십시오.
 [핵심 경계 원칙]
 - 일반식당·패스트푸드·분식점·배달·테이크아웃 조리음식은 7515(외식비), 카페 주문 음료·조각케이크·쿠키 및 주점·호프 음주/안주는 7560(주점·커피숍)을 우선 검토하십시오.
 - 마트·편의점·슈퍼·제과점 매장진열 소매품은 용도·가공상태·재질에 맞는 식료품·가사용품·가사소모품 코드를 검토하십시오.
@@ -620,7 +681,7 @@ async function classifyWithRetrievedChunks(apiUrl, productName, productSpec, ocr
         },
         contents: [{
           parts: [{
-            text: `상호="${shopCtx || '없음'}" | 복원제품명="${productName}" | 제품특성="${productSpec || '없음'}" | 종합키워드="${matchedKeywords.join(', ') || '없음'}" | 원본OCR="${ocr}"\n[관련 지침·사례 조각]\n${ruleContext}`
+            text: `상호="${shopCtx || '없음'}" | 복원제품명="${productName}" | 제품특성="${productSpec || '없음'}" | 종합키워드="${matchedKeywords.join(', ') || '없음'}" | 원본OCR="${ocr}"\n[관련 지침·사례·코드정의 조각]\n${ruleContext}`
           }]
         }]
       })
@@ -637,9 +698,9 @@ async function classifyWithRetrievedChunks(apiUrl, productName, productSpec, ocr
       const m = cleaned.match(/\b(\d{4})\b(?:\s*\(([^)]+)\)|\s+(.+))?/);
       if (!m) return { code: '', name: '', formatted: '' };
       const code = m[1];
-      const name = (m[2] || m[3] || '').replace(/[()]/g, '').trim();
-      const formatted = formatCodeWithName(code, name);
-      const finalName = formatted.includes('(') ? formatted.slice(formatted.indexOf('(') + 1, -1) : name;
+      const rawName = (m[2] || m[3] || '').replace(/[()]/g, '').trim();
+      const formatted = formatCodeWithName(code, rawName);
+      const finalName = formatted.includes('(') ? formatted.slice(formatted.indexOf('(') + 1, -1) : rawName;
       return { code, name: finalName, formatted };
     };
 
@@ -683,9 +744,9 @@ async function fallbackWithoutSearch(apiUrl, ocr, coreKeyword, specText, priceTe
       body: JSON.stringify({
         system_instruction: {
           parts: [{
-            text: `한국 유통 상품명 및 제품 특성 정리기입니다. 검색 제한(성인인증 등)으로 외부 검색 결과가 비어 있을 때, 입력된 상품명·규격·매장 단서로 수량/규격/판촉문구를 제외한 순수 제품명과 핵심 용도·재질·형태(30자 이내)를 한 줄로 출력하십시오.
+            text: `한국 유통 상품명 및 제품 특성 정리기입니다. 검색 결과 창에서 직접 확인된 근거가 없을 때, 입력된 상품명·규격·매장 단서에서 수량/규격/판촉문구만 제거한 명칭과 핵심 용도·재질·형태(30자 이내)를 한 줄로 출력하십시오.
 형식: 순수제품명 | 제품특성요약
-규칙: 설명·따옴표·줄바꿈 없이 한 줄만 출력하고, 확인이 어려우면 순수제품명에 "${cleanBase}"를 두십시오.`
+규칙: 검색 결과에 없는 새로운 제품명이나 이종 카테고리 상품명으로 임의 추측·변경하지 말고 순수제품명에 "${cleanBase}"를 유지하십시오.`
           }]
         },
         generationConfig: {
@@ -719,7 +780,6 @@ async function fallbackWithoutSearch(apiUrl, ocr, coreKeyword, specText, priceTe
 
 async function searchSingleProduct(apiUrl, item, brandCtx, shopCtx) {
   const ocr = (item?.productOcr || '').trim();
-  const emptyRef = { referenceUrl: '', referenceTitle: '', references: [] };
   const emptyCat = {
     categoryCode: '',
     categoryName: '',
@@ -728,7 +788,7 @@ async function searchSingleProduct(apiUrl, item, brandCtx, shopCtx) {
     categoryLabel: '',
     codeDefinition: ''
   };
-  if (!ocr) return { productAi: ocr, productSpec: '', ...emptyRef, ...emptyCat };
+  if (!ocr) return { productAi: ocr, productSpec: '', referenceUrl: '', ...emptyCat };
 
   const codeText = (item?.productCode || '').trim() || '없음';
   const { coreKeyword, specClues } = splitKeywordAndSpecs(ocr);
@@ -737,15 +797,15 @@ async function searchSingleProduct(apiUrl, item, brandCtx, shopCtx) {
   const priceText = item?.totalPrice ? `${item.totalPrice}원` : '미상';
 
   const refinePrompt = `당신은 한국 유통·쇼핑몰 정식 제품명 및 제품 특성 매칭 전문가입니다.
-반드시 Google 검색 도구를 실행하여 국내 쇼핑몰 및 가격비교·브랜드몰에 실제로 존재하는 상품 중 가장 일치도가 높은 상품을 찾으십시오.
+반드시 Google 검색 도구를 실행하여 생성된 검색어("${queryKw}")의 **검색 결과 창에 노출된 결과 안에서만** 제품명을 발췌하십시오.
 
-[검색 및 발췌 원칙]
-1. (핵심 키워드 및 품번 검색) 핵심 검색어("${queryKw}")를 사용해 실제 판매 상품 후보군을 검색하십시오. 품번("${codeText}")이 있는 경우 품번을 최우선 식별 단서로 활용하십시오.
-2. (다건 검색 결과 선택 우선순위) 검색 결과가 여러 개 노출될 때는 반드시 **[① 품번 일치 → ② 용량·수량(규격 단서) 일치 → ③ 브랜드·옵션(색상·맛·형태) 일치]** 순으로 가장 근접한 단일 상품을 선택하십시오. 같은 계열 상품이라도 품번 끝자리나 용량·옵션이 다르면(예: 300ml vs 750ml) 규격 단서("${specText}") 및 참고가격("${priceText}")과 대조해 다른 옵션 상품을 배제하십시오.
-3. (쇼핑·가격비교 최우선 및 온전한 명칭 발췌) 선택된 상품에 대해 쇼핑·가격비교 영역에서 통용되는 온전한 정식 제품명 전체를 발췌하십시오. 영수증 글자가 잘렸거나 줄여진 경우 검색 결과에 근거해 실제 상품명의 전체 명칭을 복원하십시오.
+[검색 결과 내 발췌 원칙]
+1. (검색 결과 내부 한정) 반드시 생성된 키워드("${queryKw}")로 Google 검색을 수행한 뒤, **그 검색 결과 창에 실제로 나타난 상품명·문구 안에서만** 제품명을 발췌하십시오. 검색 결과 창에 없는 제품을 외부 지식이나 추측으로 지어내거나 임의로 대체하지 마십시오.
+2. (쇼핑·가격비교 최우선) 검색 결과 중 쇼핑·가격비교·브랜드몰 결과에 노출된 정식 제품명을 최우선으로 발췌하십시오.
+3. (다건 검색 결과 선택 우선순위) 검색 결과가 여러 개 노출될 때는 반드시 **[① 품번("${codeText}") 일치 → ② 용량·수량(규격 단서 "${specText}") 일치 → ③ 브랜드·옵션 일치]** 순으로 가장 일치하는 단일 상품을 선택하고, 다른 옵션 상품은 배제하십시오.
 4. (규격·수량·판촉 문구 제외) 발췌한 제품명에서 수량, 중량, 용량, 입수, 규격(예: 45g, 100g, 500ml, x2, 4개입 등)과 [특가], 무료배송, 1+1, 행사 같은 판촉 문구만 제거하고 **순수한 제품명 전체**를 산출하십시오. 단, 제품 고유명칭의 일부인 단어(예: 바, 콘, 컵, 스틱, 볼 등)는 임의로 빼지 마십시오.
-5. (제품 특성 요약) 검색으로 확인된 실제 상품의 핵심 용도·재질·형태를 1문장 이내(30자 내외)로 간결히 정리하십시오.
-6. (성인인증·주류 등 검색 제한 시 자체 보완) 검색 결과가 성인인증 제한 등으로 비어 있거나 불완전한 경우에도 원본 OCR만 되돌리지 말고 실제 상품명과 제품 특성을 파악해 보완하십시오.
+5. (제품 특성 요약) 선택된 검색 결과에 드러난 실제 상품의 핵심 용도·재질·형태를 1문장 이내(30자 내외)로 간결히 정리하십시오.
+6. (근거 미확인 시 유지) 검색 결과 창에서 일치하는 상품을 찾지 못하면 추측으로 바꾸지 말고 핵심명칭("${coreKeyword || ocr}") 또는 원본OCR("${ocr}")을 유지하십시오.
 7. 설명, 번호, 따옴표, 줄바꿈, URL 없이 반드시 아래 한 줄 형식으로만 출력하십시오.
 순수제품명 | 제품특성요약`;
 
@@ -755,7 +815,7 @@ async function searchSingleProduct(apiUrl, item, brandCtx, shopCtx) {
   try {
     let finalName = coreKeyword || ocr;
     let finalSpec = ALCOHOL_OR_ADULT_PATTERN.test(`${ocr} ${finalName}`) ? '주류 상품' : '';
-    let refs = emptyRef;
+    let referenceUrl = '';
 
     const response = await fetch(apiUrl, {
       method: 'POST',
@@ -770,7 +830,7 @@ async function searchSingleProduct(apiUrl, item, brandCtx, shopCtx) {
         },
         contents: [{
           parts: [{
-            text: `핵심검색어="${queryKw}" | 핵심제품명="${coreKeyword}" | 규격단서="${specText}" | 품번="${codeText}" | 참고가격="${priceText}" | 원본OCR="${ocr}"`
+            text: `검색키워드="${queryKw}" | 핵심제품명="${coreKeyword}" | 규격단서="${specText}" | 품번="${codeText}" | 참고가격="${priceText}" | 원본OCR="${ocr}"`
           }]
         }]
       })
@@ -795,15 +855,17 @@ async function searchSingleProduct(apiUrl, item, brandCtx, shopCtx) {
         .replace(/^(제품\s*특성|특성)\s*[:：]\s*/i, '')
         .trim();
 
-      refs = extractGroundingReferences(data);
-      const isMatched = isGroundedInSearchResult(ocr, coreKeyword, cleanedName);
+      const refs = extractGroundingReferences(data);
+      referenceUrl = refs.referenceUrl;
+      const isMatched = refs.hasEvidence && isGroundedInSearchResult(ocr, coreKeyword, cleanedName);
 
-      if (!isMatched && (refs.references.length === 0 || ALCOHOL_OR_ADULT_PATTERN.test(`${ocr} ${coreKeyword}`))) {
-        const alt = await fallbackWithoutSearch(apiUrl, ocr, coreKeyword, specText, priceText, brandCtx);
-        finalName = alt.productAi;
-        finalSpec = alt.productSpec;
+      if (!isMatched) {
+        finalName = coreKeyword || ocr;
+        finalSpec = (cleanedSpec && cleanedSpec !== '미확인' && cleanedSpec !== '없음' && refs.hasEvidence)
+          ? cleanedSpec
+          : (ALCOHOL_OR_ADULT_PATTERN.test(`${ocr} ${finalName}`) ? '주류 상품' : '');
       } else {
-        finalName = isMatched ? cleanedName : (coreKeyword || ocr);
+        finalName = cleanedName;
         finalSpec = (cleanedSpec && cleanedSpec !== '미확인' && cleanedSpec !== '없음')
           ? cleanedSpec
           : (ALCOHOL_OR_ADULT_PATTERN.test(`${ocr} ${finalName}`) ? '주류 상품' : '');
@@ -815,7 +877,7 @@ async function searchSingleProduct(apiUrl, item, brandCtx, shopCtx) {
     return {
       productAi: finalName,
       productSpec: finalSpec,
-      ...refs,
+      referenceUrl,
       ...classification
     };
   } catch (e) {
@@ -824,7 +886,7 @@ async function searchSingleProduct(apiUrl, item, brandCtx, shopCtx) {
     return {
       productAi: alt.productAi,
       productSpec: alt.productSpec,
-      ...emptyRef,
+      referenceUrl: '',
       ...classification
     };
   } finally {

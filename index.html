@@ -302,6 +302,24 @@
       window.open(url, 'Popup', `width=${w},height=${h},top=${(window.screen.height-h)/2},left=${(window.screen.width-w)/2},scrollbars=yes,resizable=yes`);
     }
 
+    function renderCategoryBadgeHtml(item) {
+      const primaryCode = (item?.categoryCode || '').trim();
+      const primaryName = (item?.categoryName || '').trim();
+      const secondaryCode = (item?.secondaryCode || '').trim();
+      const secondaryName = (item?.secondaryName || '').trim();
+      const fallbackLabel = (item?.categoryLabel || '').trim();
+
+      if (primaryCode) {
+        const pText = primaryName ? `${primaryCode}(${primaryName})` : primaryCode;
+        if (secondaryCode) {
+          const sText = secondaryName ? `${secondaryCode}(${secondaryName})` : secondaryCode;
+          return `<span class="text-red-600">1순위 ${pText}</span><span class="text-slate-500 mx-1">/</span><span class="text-blue-600">2순위 ${sText}</span>`;
+        }
+        return `<span class="text-red-600">${pText}</span>`;
+      }
+      return fallbackLabel ? `<span class="text-red-600">${fallbackLabel}</span>` : '';
+    }
+
     function openDefinitionModal(item) {
       const titleEl = document.getElementById('definitionModalTitle');
       const itemEl = document.getElementById('definitionModalItem');
@@ -694,7 +712,7 @@
         const aiLabelEl = document.getElementById(`productAiLabel_${index}`);
         const aiNameEl = document.getElementById(`productAiName_${index}`);
         const aiSpecEl = document.getElementById(`productAiSpec_${index}`);
-        const catBadgeEl = document.getElementById(`productCatBadge_${index}`);
+        const catLineEl = document.getElementById(`productCatLine_${index}`);
 
         if (aiLabelEl) {
           aiLabelEl.textContent = '제품명 [AI 복원·분류중]';
@@ -747,13 +765,14 @@
             aiSpecEl.classList.add('hidden');
           }
         }
-        if (catBadgeEl) {
-          const catText = (products[index].categoryLabel || '').trim();
-          if (catText) {
-            catBadgeEl.textContent = catText;
-            catBadgeEl.classList.remove('hidden');
+        if (catLineEl) {
+          const badgeHtml = renderCategoryBadgeHtml(products[index]);
+          if (badgeHtml) {
+            catLineEl.innerHTML = badgeHtml;
+            catLineEl.classList.remove('hidden');
           } else {
-            catBadgeEl.classList.add('hidden');
+            catLineEl.innerHTML = '';
+            catLineEl.classList.add('hidden');
           }
         }
         if (aiLabelEl) {
@@ -852,23 +871,23 @@
             </div>
           </div>
           <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 space-y-2">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
               <span id="productAiLabel_${index}" class="text-[10px] text-slate-900 font-bold">제품명 [AI 복원]</span>
-              <span id="productCatBadge_${index}" class="hidden text-sm font-black text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-xl leading-snug"></span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <p id="productCatLine_${index}" class="hidden min-w-0 flex-1 text-[11px] font-black leading-tight truncate"></p>
+              <button type="button" class="definition-action-btn shrink-0 ml-auto bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-black py-1 px-2.5 rounded-xl leading-tight flex items-center justify-center gap-1 shadow-2xs transition active:scale-95">
+                <i class="fa-solid fa-book-open text-emerald-600 text-[10px]"></i><span>항목정의</span>
+              </button>
             </div>
             <div class="flex items-start justify-between gap-2.5">
               <div class="min-w-0 flex-1 space-y-1">
                 <p id="productAiName_${index}" class="font-black text-slate-900 text-sm">${initialName}</p>
                 <p id="productAiSpec_${index}" class="hidden text-[11px] text-slate-600 font-medium leading-relaxed"></p>
               </div>
-              <div class="flex flex-col items-stretch gap-1 shrink-0">
-                <button type="button" class="search-action-btn bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-[11px] font-black py-1 px-2.5 rounded-xl leading-tight flex items-center justify-center gap-1 shadow-2xs transition active:scale-95">
-                  <i class="fa-solid fa-magnifying-glass text-brand-600 text-[10px]"></i><span>제품검색</span>
-                </button>
-                <button type="button" class="definition-action-btn bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-black py-1 px-2.5 rounded-xl leading-tight flex items-center justify-center gap-1 shadow-2xs transition active:scale-95">
-                  <i class="fa-solid fa-book-open text-emerald-600 text-[10px]"></i><span>항목정의</span>
-                </button>
-              </div>
+              <button type="button" class="search-action-btn shrink-0 bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-[11px] font-black py-1 px-2.5 rounded-xl leading-tight flex items-center justify-center gap-1 shadow-2xs transition active:scale-95">
+                <i class="fa-solid fa-magnifying-glass text-brand-600 text-[10px]"></i><span>제품검색</span>
+              </button>
             </div>
           </div>
           <div class="grid grid-cols-3 gap-1 text-center bg-white p-2 rounded-lg border border-slate-200">

@@ -3,10 +3,14 @@ export const maxDuration = 30;
 const TARGET_MODEL = 'gemini-3.6-flash';
 const SINGLE_ITEM_TIMEOUT_MS = 12000;
 
+const KNOWN_BRAND_PATTERN =
+  /(?:CJ|백설|비비고|해찬들|농심|오뚜기|삼양|동원|오리온|롯데|해태|빙그레|매일|서울우유|남양|풀무원|사조|대상|청정원|광동|코카콜라|펩시|하이트|진로|카스|켈리|테라|소소한하루|피코크|노브랜드|올리브영|나이키|NIKE|다비치|크런키|하이아이|스위스미스|맥심|카누|포카리스웨트|게토레이|칠성|삼다수|백산수|아이시스|비타500|레쓰비|조지아|썬키스트|델몬트|해태제과|크라운|농심켈로그|시리얼|아몬드브리즈|오트사이드|미닛메이드|트로피카나)/i;
+
 function splitKeywordAndSpecs(raw) {
   const preCleaned = (raw || '')
     .replace(/^\((?:G|기획|행사|증정|냉동|냉장|특가)\)\s*/gi, '')
     .replace(/\([^)]*$/g, '')
+    .replace(/\([^)]*\)/g, ' ')
     .trim();
 
   if (!preCleaned) {
@@ -14,7 +18,7 @@ function splitKeywordAndSpecs(raw) {
   }
 
   const clueMatches = [];
-  const specRegex = /(?:\d+(?:\.\d+)?\s*(?:kg|g|ml|mL|L|l|mg|oz)\s*(?:[*xX×]\s*\d+)?|\d+(?:\.\d+)?\s*(?:개|입|봉|팩|병|캔|컵|매|롤|ea|EA|p|P)\b|[*xX×]\s*\d+|\d+\s*(?:g|ml|mL|L|l)?\s*[*xX×]$|\d+\s*m$)/gi;
+  const specRegex = /(?:\d+(?:\.\d+)?\s*(?:kg|g|ml|mL|L|l|mg|oz|cm|mm)\s*(?:[*xX×]\s*\d+)?|\d+(?:\.\d+)?\s*(?:개|입|봉|팩|병|캔|컵|매|롤|ea|EA|p|P|ct|CT)\b|[*xX×]\s*\d+|\b\d+\s*[*xX×]\b|\d+\s*(?:g|ml|mL|L|l)?\s*[*xX×]$|\d+\s*m$)/gi;
 
   const withoutSpecs = preCleaned.replace(specRegex, (match) => {
     const trimmedMatch = match.trim();
@@ -33,27 +37,64 @@ function splitKeywordAndSpecs(raw) {
   };
 }
 
-function buildOptimizedQuery(coreKeyword, brandCtx) {
+function buildOptimizedQuery(coreKeyword, brandCtx, productCode) {
   if (!coreKeyword) return '';
-  const compactLen = coreKeyword.replace(/[^가-힣a-zA-Z0-9]/g, '').length;
+  const cleanBrand = (brandCtx || '').trim();
+  const cleanCode = (productCode || '').trim();
+  const hasBrand = KNOWN_BRAND_PATTERN.test(coreKeyword);
 
-  if (compactLen <= 3 && brandCtx && brandCtx !== '없음' && !coreKeyword.includes(brandCtx)) {
-    return `${brandCtx} ${coreKeyword}`.trim();
+  if (hasBrand) {
+    return coreKeyword;
   }
-  return coreKeyword;
+
+  const parts = [];
+  if (cleanBrand && cleanBrand !== '없음' && cleanBrand !== '정보없음' && !coreKeyword.includes(cleanBrand)) {
+    parts.push(cleanBrand);
+  }
+  parts.push(coreKeyword);
+  if (cleanCode && cleanCode !== '없음' && !coreKeyword.includes(cleanCode)) {
+    parts.push(cleanCode);
+  }
+
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+function extractGroundingReferences(data) {
+  const candidate = data?.candidates?.[0];
+  const chunks = candidate?.groundingMetadata?.groundingChunks || [];
+  const refs = [];
+  const seen = new Set();
+
+  for (const ch of chunks) {
+    const uri = ch?.web?.uri || ch?.uri || '';
+    const title = (ch?.web?.title || ch?.title || '').trim();
+    if (!uri || !/^https?:\/\//i.test(uri)) continue;
+    if (seen.has(uri)) continue;
+    seen.add(uri);
+    refs.push({ uri, title });
+  }
+
+  const isShoppingOrPriceUrl = (u) =>
+    /(?:shopping|smartstore|brand\.naver|coupang|gmarket|auction|11st|ssg|lotteon|kurly|ohou|daisomall|oliveyoung|danawa|enuri)/i.test(u) ||
+    /(?:쇼핑|가격비교|스마트스토어|공식몰)/i.test(refs.find(r => r.uri === u)?.title || '');
+
+  refs.sort((a, b) => Number(isShoppingOrPriceUrl(b.uri)) - Number(isShoppingOrPriceUrl(a.uri)));
+
+  return {
+    referenceUrl: refs[0]?.uri || '',
+    referenceTitle: refs[0]?.title || '',
+    references: refs.slice(0, 5)
+  };
 }
 
 function isGroundedInSearchResult(ocr, coreKeyword, candidateName) {
-  if (!candidateName || candidateName.length < 2 || candidateName.length > 80) {
+  if (!candidateName || candidateName.length < 2 || candidateName.length > 90) {
     return false;
   }
   if (candidateName === ocr) return true;
 
   const baseText = (coreKeyword || ocr).trim();
-  const tokens = baseText.split(/\s+/);
-  const targetCore = tokens.length > 1 ? tokens.slice(1).join('') : baseText;
-
-  const normalizedCore = targetCore.replace(/[^가-힣a-zA-Z0-9]/g, '').toLowerCase();
+  const normalizedCore = baseText.replace(/[^가-힣a-zA-Z0-9]/g, '').toLowerCase();
   const normalizedCandidate = candidateName.replace(/[^가-힣a-zA-Z0-9]/g, '').toLowerCase();
 
   if (!normalizedCore || !normalizedCandidate) return false;
@@ -77,29 +118,29 @@ function isGroundedInSearchResult(ocr, coreKeyword, candidateName) {
     }
   }
 
-  return (orderedCharHits / normalizedCore.length) >= 0.6 && bigramHits >= 1;
+  return (orderedCharHits / normalizedCore.length) >= 0.55 && bigramHits >= 1;
 }
 
 async function searchSingleProduct(apiUrl, item, brandCtx) {
   const ocr = (item?.productOcr || '').trim();
-  if (!ocr) return ocr;
+  const fallback = { productAi: ocr, referenceUrl: '', referenceTitle: '', references: [] };
+  if (!ocr) return fallback;
 
-  const { coreKeyword, specClues } = splitKeywordAndSpecs(ocr);
-  const queryKw = buildOptimizedQuery(coreKeyword, brandCtx);
-  const specText = specClues || '없음';
   const codeText = (item?.productCode || '').trim() || '없음';
+  const { coreKeyword, specClues } = splitKeywordAndSpecs(ocr);
+  const queryKw = buildOptimizedQuery(coreKeyword, brandCtx, codeText);
+  const specText = specClues || '없음';
   const priceText = item?.totalPrice ? `${item.totalPrice}원` : '미상';
 
   const refinePrompt = `당신은 한국 유통·쇼핑몰 정식 제품명 매칭 전문가입니다.
-반드시 Google 검색 도구를 실행하여 국내 쇼핑몰 및 브랜드 공식몰에 실제로 존재하는 정식 상품명을 찾으십시오.
+반드시 Google 검색 도구를 실행하여 국내 쇼핑몰 및 가격비교·브랜드몰에 실제로 존재하는 상품 중 가장 일치도가 높은 상품을 찾으십시오.
 
-[검색 및 정제 원칙]
-1. (넓은 검색) 핵심검색어("${queryKw}")(필요시 품목코드 "${codeText}" 보조 활용)를 사용해 실제 판매 상품 후보군을 넓게 검색하십시오.
-2. (단서 교차 검증) 검증단서(규격·수량: "${specText}", 품목코드: "${codeText}", 참고가격: "${priceText}")를 활용해 후보를 선별하십시오. 단, 검증단서(규격·수량)가 "없음"인 경우에는 검색 상품에 중량·용량(예: 200g)이 붙어 있더라도 배제하지 말고, 브랜드·앞부분 명칭이 일치하는 실제 상품의 뒷음절을 완성하십시오.
-3. (줄임말·절단 음절 복원) POS 영수증 인쇄 너비 제한으로 끝 음절이 잘렸거나(예: '소소한하루 무농약 콩' -> '소소한하루 무농약 콩나물') 앞·중간 음절이 축약된 경우, 검색 결과에서 브랜드와 문맥이 일치하는 실제 상품명이 확인되면 온전한 정식 명칭으로 복원하십시오.
-4. (순수 제품명 정제 - 임의 삭제 금지) 특정된 상품명에서 오직 [특가], 무료배송, 1+1, 판매처 같은 판촉 문구와 **숫자+단위 표기(예: 125g, 500ml, x2, 3개입)**만 정확히 걷어내십시오. 숫자가 붙지 않은 한글 단어(예: 컵, 바, 콘 등)는 제품 고유명칭의 일부이므로 단 한 글자도 빼거나 고치지 말고 검색된 상품명 그대로 출력하십시오.
-5. (안전 폴백) 검색 결과에서 일치하는 실제 상품명을 전혀 찾지 못한 경우에만 원본제품명(${ocr})을 그대로 출력하십시오.
-6. 설명, 번호, 따옴표, 줄바꿈 없이 최종 제품명 한 줄만 출력하십시오.`;
+[검색 및 발췌 원칙]
+1. (핵심 키워드 검색) 핵심 검색어("${queryKw}")를 사용해 실제 판매 상품 후보군을 검색하십시오. (원문에 명확한 브랜드가 있으면 상표/브랜드 중심으로 검색하고, 브랜드가 없으면 상호·고유제품명·품번 단서를 활용해 특정하십시오.)
+2. (쇼핑·가격비교 최우선 및 온전한 명칭 발췌) 검색 결과 중 일치도가 가장 높은 항목을 선택하되, 쇼핑·가격비교 영역에서 통용되는 온전한 정식 제품명 전체를 발췌하십시오. 영수증 글자가 잘렸거나 줄여진 경우 실제 상품명의 전체 명칭을 복원하십시오.
+3. (규격·수량·판촉 문구 제외) 발췌한 제품명에서 수량, 중량, 용량, 입수, 규격(예: 45g, 100g, 500ml, x2, 4개입 등)과 [특가], 무료배송, 1+1, 행사 같은 판촉 문구만 제거하고 **순수한 제품명 전체**를 반환하십시오. 단, 제품 고유명칭의 일부인 단어(예: 바, 콘, 컵, 스틱, 볼 등)는 임의로 빼지 마십시오.
+4. (안전 폴백) 검색 결과에서 일치하는 실제 상품명을 찾지 못한 경우에만 원본 핵심명칭(${coreKeyword || ocr})을 출력하십시오.
+5. 설명, 번호, 따옴표, 줄바꿈, URL 없이 최종 순수 제품명 한 줄만 출력하십시오.`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), SINGLE_ITEM_TIMEOUT_MS);
@@ -118,25 +159,34 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
         },
         contents: [{
           parts: [{
-            text: `핵심검색어="${queryKw}" | 검증단서(규격·수량)="${specText}" | 품목코드="${codeText}" | 참고가격="${priceText}" | 원본제품명="${ocr}"`
+            text: `핵심검색어="${queryKw}" | 핵심제품명="${coreKeyword}" | 제외대상규격="${specText}" | 품번="${codeText}" | 참고가격="${priceText}" | 원본OCR="${ocr}"`
           }]
         }]
       })
     });
 
-    if (!response.ok) return ocr;
+    if (!response.ok) return fallback;
     const data = await response.json();
     const rawOut = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
     const cleaned = rawOut
       .split('\n')[0]
       .replace(/^["'`]+|["'`]+$/g, '')
-      .replace(/^(정식\s*제품명|제품명|결과)\s*[:：]\s*/i, '')
+      .replace(/^(정식\s*제품명|순수\s*제품명|제품명|결과)\s*[:：]\s*/i, '')
       .trim();
 
-    if (!isGroundedInSearchResult(ocr, coreKeyword, cleaned)) return ocr;
-    return cleaned;
+    const refs = extractGroundingReferences(data);
+    const finalName = isGroundedInSearchResult(ocr, coreKeyword, cleaned)
+      ? cleaned
+      : (coreKeyword || ocr);
+
+    return {
+      productAi: finalName,
+      referenceUrl: refs.referenceUrl,
+      referenceTitle: refs.referenceTitle,
+      references: refs.references
+    };
   } catch (e) {
-    return ocr;
+    return fallback;
   } finally {
     clearTimeout(timer);
   }
@@ -155,8 +205,8 @@ export default async function handler(req, res) {
 
     if (mode === 'refine') {
       if (!item || !item.productOcr) return res.status(400).json({ error: '검색할 품목 데이터가 없습니다.' });
-      const resolvedName = await searchSingleProduct(apiUrl, item, (brand || '').trim());
-      return res.status(200).json({ productAi: resolvedName });
+      const refined = await searchSingleProduct(apiUrl, item, (brand || '').trim());
+      return res.status(200).json(refined);
     }
 
     if (!image) return res.status(400).json({ error: '이미지 데이터가 없습니다.' });
@@ -193,11 +243,11 @@ TOTAL: 영수증_최종결제총액
         system_instruction: { parts: [{ text: step1Prompt }] },
         generationConfig: {
           max_output_tokens: 65536,
-          thinkingConfig: { thinkingBudget: 1024 }
+          thinkingConfig: { thinkingBudget: 512 }
         },
         contents: [{
           parts: [
-            { text: "영수증에 인쇄된 모든 품목과 금액을 보충이나 추측 없이 판독하되, 화이트리스트 원칙에 따라 실제 거래 가감 항목만 추출하고 합계 정합성에 맞춰 산출하여 출력하십시오." },
+            { text: "영수증에 인쇄된 모든 품목과 금액을 보충이나 추측 없이 빠르고 정확하게 판독하여 정해진 양식으로 출력하십시오." },
             { inline_data: { mime_type: "image/jpeg", data: imageBase64 } }
           ]
         }]
@@ -228,7 +278,6 @@ TOTAL: 영수증_최종결제총액
     const cleanStr = (str) => (str ? str.replace(/^["']|["']$/g, '').trim() : '');
     const cleanNum = (str, fallback = '0') => (str ? (str.replace(/[^0-9]/g, '') || fallback) : fallback);
 
-    // 화이트리스트 허용 판별: 실제 거래 일괄 할인(음수) 또는 명시적 추가 부대비용만 허용
     const isAllowedEtcItem = (name, rawAmtStr) => {
       const normalized = name.replace(/\s+/g, '');
       const isDiscount = rawAmtStr.includes('-') || /할인|DC|차감|쿠폰|포인트|마일리지|에누리/i.test(normalized);
@@ -267,7 +316,8 @@ TOTAL: 영수증_최종결제총액
             productCode,
             totalPrice,
             discount,
-            finalPrice
+            finalPrice,
+            referenceUrl: ''
           });
         }
       } else if (trimmed.startsWith('TOTAL:')) {
@@ -284,7 +334,6 @@ TOTAL: 영수증_최종결제총액
       }
     }
 
-    // 개별 품목 내역이 없는 단독 카드 매출전표 보완: 최종 결제 금액을 대표 품목 1건으로 설정
     if (resultData.products.length === 0 && resultData.receiptTotal > 0) {
       const fallbackTitle = (resultData.shopName && resultData.shopName !== '정보없음')
         ? `${resultData.shopName} (일괄 결제)`
@@ -295,7 +344,8 @@ TOTAL: 영수증_최종결제총액
         productCode: '',
         totalPrice: String(resultData.receiptTotal),
         discount: '0',
-        finalPrice: String(resultData.receiptTotal)
+        finalPrice: String(resultData.receiptTotal),
+        referenceUrl: ''
       });
     }
 

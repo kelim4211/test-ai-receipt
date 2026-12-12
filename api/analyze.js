@@ -1,6 +1,6 @@
 export const maxDuration = 30;
 
-const TARGET_MODEL = 'gemini-3.6-flash';
+const TARGET_MODEL = 'gemini-3.8-flash';
 const SINGLE_ITEM_TIMEOUT_MS = 9000;
 
 const KNOWN_BRAND_PATTERN =

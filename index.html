@@ -311,12 +311,8 @@
 
       const hasBrand = KNOWN_BRAND_OR_MAKER_REGEX.test(coreKeyword);
 
-      if (hasBrand) {
-        return coreKeyword;
-      }
-
       const parts = [];
-      if (cleanBrand && !coreKeyword.includes(cleanBrand)) {
+      if (!hasBrand && cleanBrand && !coreKeyword.includes(cleanBrand)) {
         parts.push(cleanBrand);
       }
       if (coreKeyword) {
@@ -429,7 +425,6 @@
       let outW = srcW;
       let outH = srcH;
 
-      // 긴 영수증의 글자 가독성을 위해 가로 폭 기준으로 해상도를 유지
       if (outW > TARGET_RECEIPT_WIDTH) {
         const scale = TARGET_RECEIPT_WIDTH / outW;
         outW = Math.round(outW * scale);
@@ -552,6 +547,7 @@
 
         const aiLabelEl = document.getElementById(`productAiLabel_${index}`);
         const aiNameEl = document.getElementById(`productAiName_${index}`);
+        const aiSpecEl = document.getElementById(`productAiSpec_${index}`);
 
         if (aiLabelEl) {
           aiLabelEl.textContent = '제품명 [AI 복원중]';
@@ -579,6 +575,9 @@
             if (refineData && refineData.productAi) {
               products[index].productAi = refineData.productAi;
             }
+            if (refineData && refineData.productSpec) {
+              products[index].productSpec = refineData.productSpec;
+            }
             if (refineData && refineData.referenceUrl) {
               products[index].referenceUrl = refineData.referenceUrl;
             }
@@ -590,6 +589,15 @@
         if (aiNameEl) {
           const restored = (products[index].productAi || '').trim();
           aiNameEl.textContent = (restored && restored !== '정보없음' && restored !== '미확인') ? restored : (products[index].productOcr || '');
+        }
+        if (aiSpecEl) {
+          const spec = (products[index].productSpec || '').trim();
+          if (spec) {
+            aiSpecEl.textContent = spec;
+            aiSpecEl.classList.remove('hidden');
+          } else {
+            aiSpecEl.classList.add('hidden');
+          }
         }
         if (aiLabelEl) {
           aiLabelEl.textContent = '제품명 [AI 복원완료]';
@@ -689,9 +697,10 @@
               <i class="fa-solid fa-magnifying-glass text-brand-600"></i> 제품검색
             </button>
           </div>
-          <div class="bg-slate-50 p-2 rounded-xl border border-slate-100">
+          <div class="bg-slate-50 p-2 rounded-xl border border-slate-100 space-y-1">
             <span id="productAiLabel_${index}" class="text-[10px] text-slate-900 font-bold">제품명 [AI 복원]</span>
             <p id="productAiName_${index}" class="font-black text-slate-900 text-sm">${initialName}</p>
+            <p id="productAiSpec_${index}" class="hidden text-[11px] text-slate-600 font-medium"></p>
           </div>
           <div class="grid grid-cols-3 gap-1 text-center bg-white p-2 rounded-lg border border-slate-200">
             <div class="flex flex-col justify-center"><span class="text-[9px] text-slate-500 block">단가*수량</span><span class="font-black text-sm text-slate-900">${originalPrice.toLocaleString()}</span></div>

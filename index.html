@@ -137,7 +137,7 @@
         </div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <span id="headerModelBadge" class="text-[10px] bg-indigo-900/80 text-indigo-200 border border-indigo-700 font-bold px-2 py-1 rounded-lg shadow-inner">3.8-flash</span>
+        <span id="headerModelBadge" class="text-[10px] bg-indigo-900/80 text-indigo-200 border border-indigo-700 font-bold px-2 py-1 rounded-lg shadow-inner">3.6-flash</span>
         <button onclick="resetSystem()" class="text-slate-400 hover:text-white bg-slate-800 p-2 rounded-full active:bg-slate-700 transition" title="초기화"><i class="fa-solid fa-rotate-right text-xs"></i></button>
       </div>
     </header>
@@ -304,11 +304,17 @@
     function renderCategoryBadgeHtml(item) {
       const primaryCode = (item?.categoryCode || '').trim();
       const primaryName = (item?.categoryName || '').trim();
+      const secondaryCode = (item?.secondaryCode || '').trim();
+      const secondaryName = (item?.secondaryName || '').trim();
       const fallbackLabel = (item?.categoryLabel || '').trim();
 
       if (primaryCode) {
         const pText = primaryName ? `${primaryCode}(${primaryName})` : primaryCode;
-        return `<span class="text-red-600">${pText}</span>`;
+        if (secondaryCode) {
+          const sText = secondaryName ? `${secondaryCode}(${secondaryName})` : secondaryCode;
+          return `<span class="text-red-600">1순위 ${pText}</span><span class="text-slate-400 mx-1">/</span><span class="text-blue-600">2순위 ${sText}</span>`;
+        }
+        return `<span class="text-red-600">1순위 ${pText}</span>`;
       }
       return fallbackLabel ? `<span class="text-red-600">${fallbackLabel}</span>` : '';
     }
@@ -560,7 +566,7 @@
 
     function mergeSliceResults(sliceResults) {
       const merged = {
-        activeModel: sliceResults[0]?.activeModel || '3.8-flash',
+        activeModel: sliceResults[0]?.activeModel || '3.6-flash',
         shopOcr: '정보없음',
         shopName: '정보없음',
         shopConfidence: 'none',
@@ -616,6 +622,8 @@
           productSpec: '',
           categoryCode: '',
           categoryName: '',
+          secondaryCode: '',
+          secondaryName: '',
           categoryLabel: '',
           codeDefinition: '',
           productCode: '',
@@ -731,6 +739,8 @@
             if (refineData?.referenceUrl) products[index].referenceUrl = refineData.referenceUrl;
             if (refineData?.categoryCode) products[index].categoryCode = refineData.categoryCode;
             if (refineData?.categoryName) products[index].categoryName = refineData.categoryName;
+            products[index].secondaryCode = refineData?.secondaryCode || '';
+            products[index].secondaryName = refineData?.secondaryName || '';
             if (refineData?.categoryLabel) products[index].categoryLabel = refineData.categoryLabel;
             if (refineData?.codeDefinition) products[index].codeDefinition = refineData.codeDefinition;
           }

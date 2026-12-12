@@ -118,9 +118,9 @@
         </div>
         <button type="button" onclick="closeDefinitionModal()" class="text-slate-400 hover:text-slate-700 p-1"><i class="fa-solid fa-xmark text-base"></i></button>
       </div>
-      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1.5 text-xs">
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1.5 text-xs max-h-[60vh] overflow-y-auto">
         <p id="definitionModalItem" class="font-black text-brand-800"></p>
-        <p id="definitionModalBody" class="text-slate-700 font-medium leading-relaxed whitespace-pre-wrap break-words"></p>
+        <p id="definitionModalBody" class="text-slate-800 font-medium leading-relaxed whitespace-pre-wrap break-words"></p>
       </div>
       <button type="button" onclick="closeDefinitionModal()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-black text-xs py-2.5 rounded-xl transition">
         닫기
@@ -875,7 +875,7 @@
               <span id="productAiLabel_${index}" class="text-[10px] text-slate-900 font-bold">제품명 [AI 복원]</span>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <p id="productCatLine_${index}" class="hidden min-w-0 flex-1 text-[11px] font-black leading-tight truncate"></p>
+              <p id="productCatLine_${index}" class="hidden min-w-0 flex-1 font-black leading-tight truncate" style="font-size: 16.5px;"></p>
               <button type="button" class="definition-action-btn shrink-0 ml-auto bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-black py-1 px-2.5 rounded-xl leading-tight flex items-center justify-center gap-1 shadow-2xs transition active:scale-95">
                 <i class="fa-solid fa-book-open text-emerald-600 text-[10px]"></i><span>항목정의</span>
               </button>

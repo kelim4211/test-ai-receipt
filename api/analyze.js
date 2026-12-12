@@ -119,7 +119,7 @@ function isGroundedInSearchResult(ocr, coreKeyword, candidateName) {
 
 async function searchSingleProduct(apiUrl, item, brandCtx) {
   const ocr = (item?.productOcr || '').trim();
-  const fallback = { productAi: ocr, referenceUrl: '', referenceTitle: '', references: [] };
+  const fallback = { productAi: ocr, productSpec: '', referenceUrl: '', referenceTitle: '', references: [] };
   if (!ocr) return fallback;
 
   const codeText = (item?.productCode || '').trim() || '없음';
@@ -128,16 +128,18 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
   const specText = specClues || '없음';
   const priceText = item?.totalPrice ? `${item.totalPrice}원` : '미상';
 
-  const refinePrompt = `당신은 한국 유통·쇼핑몰 정식 제품명 매칭 전문가입니다.
+  const refinePrompt = `당신은 한국 유통·쇼핑몰 정식 제품명 및 제품 특성 매칭 전문가입니다.
 반드시 Google 검색 도구를 실행하여 국내 쇼핑몰 및 가격비교·브랜드몰에 실제로 존재하는 상품 중 가장 일치도가 높은 상품을 찾으십시오.
 
 [검색 및 발췌 원칙]
 1. (핵심 키워드 및 품번 검색) 핵심 검색어("${queryKw}")를 사용해 실제 판매 상품 후보군을 검색하십시오. 품번("${codeText}")이 있는 경우 품번을 최우선 식별 단서로 활용하십시오.
 2. (다건 검색 결과 선택 우선순위) 검색 결과가 여러 개 노출될 때는 반드시 **[① 품번 일치 → ② 용량·수량(규격 단서) 일치 → ③ 브랜드·옵션(색상·맛·형태) 일치]** 순으로 가장 근접한 단일 상품을 선택하십시오. 같은 계열 상품이라도 품번 끝자리나 용량·옵션이 다르면(예: 300ml vs 750ml) 규격 단서("${specText}") 및 참고가격("${priceText}")과 대조해 다른 옵션 상품을 배제하십시오.
 3. (쇼핑·가격비교 최우선 및 온전한 명칭 발췌) 선택된 상품에 대해 쇼핑·가격비교 영역에서 통용되는 온전한 정식 제품명 전체를 발췌하십시오. 영수증 글자가 잘렸거나 줄여진 경우 검색 결과에 근거해 실제 상품명의 전체 명칭을 복원하십시오.
-4. (규격·수량·판촉 문구 제외) 발췌한 제품명에서 수량, 중량, 용량, 입수, 규격(예: 45g, 100g, 500ml, x2, 4개입 등)과 [특가], 무료배송, 1+1, 행사 같은 판촉 문구만 제거하고 **순수한 제품명 전체**를 반환하십시오. 단, 제품 고유명칭의 일부인 단어(예: 바, 콘, 컵, 스틱, 볼 등)는 임의로 빼지 마십시오.
-5. (안전 폴백) 검색 결과에서 일치하는 실제 상품명을 찾지 못한 경우에만 원본 핵심명칭(${coreKeyword || ocr})을 출력하십시오.
-6. 설명, 번호, 따옴표, 줄바꿈, URL 없이 최종 순수 제품명 한 줄만 출력하십시오.`;
+4. (규격·수량·판촉 문구 제외) 발췌한 제품명에서 수량, 중량, 용량, 입수, 규격(예: 45g, 100g, 500ml, x2, 4개입 등)과 [특가], 무료배송, 1+1, 행사 같은 판촉 문구만 제거하고 **순수한 제품명 전체**를 산출하십시오. 단, 제품 고유명칭의 일부인 단어(예: 바, 콘, 컵, 스틱, 볼 등)는 임의로 빼지 마십시오.
+5. (제품 특성 요약) 검색으로 확인된 실제 상품의 핵심 용도·재질·형태(예: "초콜릿 코팅 비스킷 과자", "접착 테이프형 먼지 제거 롤클리너 리필" 등)를 1문장 이내(30자 내외)로 간결히 정리하십시오.
+6. (안전 폴백) 검색 결과에서 일치하는 실제 상품명을 찾지 못한 경우에만 순수 제품명에 원본 핵심명칭(${coreKeyword || ocr}), 제품 특성에는 "미확인"을 출력하십시오.
+7. 설명, 번호, 따옴표, 줄바꿈, URL 없이 반드시 아래 한 줄 형식으로만 출력하십시오.
+순수제품명 | 제품특성요약`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), SINGLE_ITEM_TIMEOUT_MS);
@@ -165,19 +167,29 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
     if (!response.ok) return fallback;
     const data = await response.json();
     const rawOut = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    const cleaned = rawOut
-      .split('\n')[0]
+    const firstLine = rawOut.split('\n')[0].trim();
+    const [rawNamePart = '', rawSpecPart = ''] = firstLine.split('|');
+
+    const cleanedName = rawNamePart
       .replace(/^["'`]+|["'`]+$/g, '')
       .replace(/^(정식\s*제품명|순수\s*제품명|제품명|결과)\s*[:：]\s*/i, '')
       .trim();
 
+    const cleanedSpec = rawSpecPart
+      .replace(/^["'`]+|["'`]+$/g, '')
+      .replace(/^(제품\s*특성|특성)\s*[:：]\s*/i, '')
+      .trim();
+
     const refs = extractGroundingReferences(data);
-    const finalName = isGroundedInSearchResult(ocr, coreKeyword, cleaned)
-      ? cleaned
-      : (coreKeyword || ocr);
+    const isMatched = isGroundedInSearchResult(ocr, coreKeyword, cleanedName);
+    const finalName = isMatched ? cleanedName : (coreKeyword || ocr);
+    const finalSpec = (isMatched && cleanedSpec && cleanedSpec !== '미확인' && cleanedSpec !== '없음')
+      ? cleanedSpec
+      : '';
 
     return {
       productAi: finalName,
+      productSpec: finalSpec,
       referenceUrl: refs.referenceUrl,
       referenceTitle: refs.referenceTitle,
       references: refs.references
@@ -310,6 +322,7 @@ TOTAL: 영수증_최종결제총액
           resultData.products.push({
             productOcr: parts[0],
             productAi: parts[0],
+            productSpec: '',
             productCode,
             totalPrice,
             discount,
@@ -338,6 +351,7 @@ TOTAL: 영수증_최종결제총액
       resultData.products.push({
         productOcr: fallbackTitle,
         productAi: fallbackTitle,
+        productSpec: '',
         productCode: '',
         totalPrice: String(resultData.receiptTotal),
         discount: '0',

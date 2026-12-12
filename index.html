@@ -305,16 +305,10 @@
     function renderCategoryBadgeHtml(item) {
       const primaryCode = (item?.categoryCode || '').trim();
       const primaryName = (item?.categoryName || '').trim();
-      const secondaryCode = (item?.secondaryCode || '').trim();
-      const secondaryName = (item?.secondaryName || '').trim();
       const fallbackLabel = (item?.categoryLabel || '').trim();
 
       if (primaryCode) {
         const pText = primaryName ? `${primaryCode}(${primaryName})` : primaryCode;
-        if (secondaryCode) {
-          const sText = secondaryName ? `${secondaryCode}(${secondaryName})` : secondaryCode;
-          return `<span class="text-red-600">1순위 ${pText}</span><span class="text-slate-500 mx-1">/</span><span class="text-blue-600">2순위 ${sText}</span>`;
-        }
         return `<span class="text-red-600">${pText}</span>`;
       }
       return fallbackLabel ? `<span class="text-red-600">${fallbackLabel}</span>` : '';
@@ -626,8 +620,6 @@
           productSpec: '',
           categoryCode: '',
           categoryName: '',
-          secondaryCode: '',
-          secondaryName: '',
           categoryLabel: '',
           codeDefinition: '',
           productCode: '',
@@ -743,8 +735,6 @@
             if (refineData?.referenceUrl) products[index].referenceUrl = refineData.referenceUrl;
             if (refineData?.categoryCode) products[index].categoryCode = refineData.categoryCode;
             if (refineData?.categoryName) products[index].categoryName = refineData.categoryName;
-            if (refineData?.secondaryCode) products[index].secondaryCode = refineData.secondaryCode;
-            if (refineData?.secondaryName) products[index].secondaryName = refineData.secondaryName;
             if (refineData?.categoryLabel) products[index].categoryLabel = refineData.categoryLabel;
             if (refineData?.codeDefinition) products[index].codeDefinition = refineData.codeDefinition;
           }

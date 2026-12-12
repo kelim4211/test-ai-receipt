@@ -303,8 +303,10 @@
     }
 
     function buildRagSearchKeyword(item) {
-      const rawOcr = (item.productOcr || item.productAi || "").trim();
-      const coreKeyword = extractCoreProductKeyword(rawOcr);
+      const sourceName = (item.productAi && item.productAi !== '정보없음' && item.productAi !== '미확인')
+        ? item.productAi
+        : (item.productOcr || "");
+      const coreKeyword = extractCoreProductKeyword(sourceName.trim());
       const cleanBrand = extractPureBrand(currentShopName);
       const productCode = (item.productCode || "").trim();
       const hasBrand = KNOWN_BRAND_OR_MAKER_REGEX.test(coreKeyword);
@@ -318,9 +320,6 @@
     }
 
     function getSmartSearchURL(item) {
-      if (item && item.referenceUrl && /^https?:\/\//i.test(item.referenceUrl)) {
-        return item.referenceUrl;
-      }
       const query = buildRagSearchKeyword(item);
       return `https://search.naver.com/search.naver?query=${encodeURIComponent(query)}`;
     }

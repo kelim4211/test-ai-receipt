@@ -750,7 +750,7 @@
         if (catBadgeEl) {
           const catText = (products[index].categoryLabel || '').trim();
           if (catText) {
-            catBadgeEl.textContent = `분류코드 ${catText}`;
+            catBadgeEl.textContent = catText;
             catBadgeEl.classList.remove('hidden');
           } else {
             catBadgeEl.classList.add('hidden');
@@ -845,27 +845,31 @@
         const card = document.createElement('div');
         card.className = "bg-white border-2 border-slate-200 rounded-2xl p-3.5 space-y-3 shadow-sm text-xs";
         card.innerHTML = `
-          <div class="flex items-start justify-between border-b border-slate-100 pb-2 gap-2">
-            <div class="flex items-center gap-1.5 min-w-0 flex-1 pt-0.5">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2 gap-2">
+            <div class="flex items-center gap-1.5 min-w-0 flex-1">
               <span class="font-bold text-slate-700 shrink-0">품목 ${index + 1}</span>
               <span class="text-slate-500 truncate">${initialName}</span>
             </div>
-            <div class="flex flex-col items-end gap-1.5 shrink-0">
-              <button type="button" class="search-action-btn bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-[11px] font-black py-1.5 px-3 rounded-xl flex items-center gap-1.5 shadow-xs transition active:scale-95">
-                <i class="fa-solid fa-magnifying-glass text-brand-600"></i> 제품검색
-              </button>
-              <button type="button" class="definition-action-btn bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-black py-1.5 px-3 rounded-xl flex items-center gap-1.5 shadow-xs transition active:scale-95">
-                <i class="fa-solid fa-book-open text-emerald-600"></i> 항목정의
-              </button>
-            </div>
           </div>
-          <div class="bg-slate-50 p-2 rounded-xl border border-slate-100 space-y-1">
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <span id="productAiLabel_${index}" class="text-[10px] text-slate-900 font-bold">제품명 [AI 복원]</span>
-              <span id="productCatBadge_${index}" class="hidden text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 font-extrabold px-2 py-0.5 rounded-full"></span>
+              <span id="productCatBadge_${index}" class="hidden text-sm font-black text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-xl leading-snug"></span>
             </div>
-            <p id="productAiName_${index}" class="font-black text-slate-900 text-sm">${initialName}</p>
-            <p id="productAiSpec_${index}" class="hidden text-[11px] text-slate-600 font-medium"></p>
+            <div class="flex items-start justify-between gap-2.5">
+              <div class="min-w-0 flex-1 space-y-1">
+                <p id="productAiName_${index}" class="font-black text-slate-900 text-sm">${initialName}</p>
+                <p id="productAiSpec_${index}" class="hidden text-[11px] text-slate-600 font-medium leading-relaxed"></p>
+              </div>
+              <div class="flex flex-col items-stretch gap-1 shrink-0">
+                <button type="button" class="search-action-btn bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-[11px] font-black py-1 px-2.5 rounded-xl leading-tight flex items-center justify-center gap-1 shadow-2xs transition active:scale-95">
+                  <i class="fa-solid fa-magnifying-glass text-brand-600 text-[10px]"></i><span>제품검색</span>
+                </button>
+                <button type="button" class="definition-action-btn bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-black py-1 px-2.5 rounded-xl leading-tight flex items-center justify-center gap-1 shadow-2xs transition active:scale-95">
+                  <i class="fa-solid fa-book-open text-emerald-600 text-[10px]"></i><span>항목정의</span>
+                </button>
+              </div>
+            </div>
           </div>
           <div class="grid grid-cols-3 gap-1 text-center bg-white p-2 rounded-lg border border-slate-200">
             <div class="flex flex-col justify-center"><span class="text-[9px] text-slate-500 block">단가*수량</span><span class="font-black text-sm text-slate-900">${originalPrice.toLocaleString()}</span></div>

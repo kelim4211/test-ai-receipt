@@ -220,14 +220,20 @@
   <script>
     const ADMIN_SECRET_PREFIX = "2026127727";
     const TOTAL_REFINE_BUDGET_MS = 180000;
-    const TARGET_RECEIPT_WIDTH = 1500;
+    const TARGET_RECEIPT_WIDTH = 1280;
     const MAX_RECEIPT_HEIGHT = 16000;
-    const OPTIMAL_JPEG_QUALITY = 0.88;
+    const OPTIMAL_JPEG_QUALITY = 0.85;
+    const LONG_RECEIPT_HEIGHT_THRESHOLD = 2800;
+    const SLICE_HEIGHT = 2400;
+    const SLICE_OVERLAP = 180;
 
     const KNOWN_BRAND_OR_MAKER_REGEX =
-      /(?:CJ|백설|비비고|해찬들|농심|오뚜기|삼양|동원|오리온|롯데|해태|빙그레|매일|서울우유|남양|풀무원|사조|대상|청정원|광동|코카콜라|펩시|하이트|진로|카스|켈리|테라|소소한하루|피코크|노브랜드|올리브영|나이키|NIKE|다비치|크런키|하이아이|스위스미스|맥심|카누|포카리스웨트|게토레이|칠성|삼다수|백산수|아이시스|비타500|레쓰비|조지아|썬키스트|델몬트|해태제과|크라운|농심켈로그|시리얼|아몬드브리즈|오트사이드|미닛메이드|트로피카나)/i;
+      /(?:CJ|백설|비비고|해찬들|농심|오뚜기|삼양|동원|오리온|롯데|해태|빙그레|매일|서울우유|남양|풀무원|사조|대상|청정원|광동|코카콜라|펩시|하이트|진로|카스|켈리|테라|소소한하루|피코크|노브랜드|올리브영|나이키|NIKE|다비치|크런키|하이아이|스위스미스|맥심|카누|포카리스웨트|게토레이|칠성|삼다수|백산수|아이시스|비타500|레쓰비|조지아|썬키스트|델몬트|해태제과|크라운|농심켈로그|시리얼|아몬드브리즈|오트사이드|미닛메이드|트로피카나|코젤|파울라너|기네스|하이네켄|칭따오|삿포로|아사히|버드와이저|스텔라|호가든|참이슬|새로|처음처럼|클라우드|산토리|에스트렐라)/i;
 
-    let currentShopAddress = "", currentShopName = "", activeReceiptBase64 = null, cropperInstance = null, currentSelectedSource = "", syncBoxRatio = null;
+    const SPEC_STRIP_REGEX =
+      /(?:\d+(?:\.\d+)?\s*(?:kg|g|ml|mL|L|l|mg|oz|cm|mm)\s*(?:[*xX×]\s*\d+)?|\d+(?:\.\d+)?\s*(?:개|입|봉|팩|병|캔|컵|매|롤|ea|EA|p|P|ct|CT)\b|[*xX×]\s*\d+|\b\d+\s*[*xX×]\b|\d+\s*m$)/gi;
+
+    let currentShopAddress = "", currentShopName = "", activeReceiptBase64 = null, optimizedReceiptCanvas = null, cropperInstance = null, currentSelectedSource = "", syncBoxRatio = null;
     let activeSessionToken = 0;
 
     document.addEventListener('DOMContentLoaded', function() {
@@ -292,15 +298,8 @@
         .replace(/\([^)]*\)/g, ' ')
         .trim();
 
-      const specRegex = /(?:\d+(?:\.\d+)?\s*(?:kg|g|ml|mL|L|l|mg|oz|cm|mm)\s*(?:[*xX×]\s*\d+)?|\d+(?:\.\d+)?\s*(?:개|입|봉|팩|병|캔|컵|매|롤|ea|EA|p|P|ct|CT)\b|[*xX×]\s*\d+|\b\d+\s*[*xX×]\b|\d+\s*(?:g|ml|mL|L|l)?\s*[*xX×]$|\d+\s*m$)/gi;
-      const withoutSpecs = preCleaned.replace(specRegex, ' ');
-
-      const cleaned = withoutSpecs
-        .replace(/[^가-힣a-zA-Z0-9\s._-]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-
-      return cleaned || preCleaned.replace(/[^가-힣a-zA-Z0-9\s._-]/g, ' ').replace(/\s+/g, ' ').trim();
+      const normalize = (str) => str.replace(/[^가-힣a-zA-Z0-9\s._-]/g, ' ').replace(/\s+/g, ' ').trim();
+      return normalize(preCleaned.replace(SPEC_STRIP_REGEX, ' ')) || normalize(preCleaned);
     }
 
     function buildRagSearchKeyword(item) {
@@ -308,19 +307,12 @@
       const coreKeyword = extractCoreProductKeyword(rawOcr);
       const cleanBrand = extractPureBrand(currentShopName);
       const productCode = (item.productCode || "").trim();
-
       const hasBrand = KNOWN_BRAND_OR_MAKER_REGEX.test(coreKeyword);
 
       const parts = [];
-      if (!hasBrand && cleanBrand && !coreKeyword.includes(cleanBrand)) {
-        parts.push(cleanBrand);
-      }
-      if (coreKeyword) {
-        parts.push(coreKeyword);
-      }
-      if (productCode && !coreKeyword.includes(productCode)) {
-        parts.push(productCode);
-      }
+      if (!hasBrand && cleanBrand && !coreKeyword.includes(cleanBrand)) parts.push(cleanBrand);
+      if (coreKeyword) parts.push(coreKeyword);
+      if (productCode && !coreKeyword.includes(productCode)) parts.push(productCode);
 
       return parts.join(" ").replace(/\s+/g, " ").trim();
     }
@@ -333,17 +325,15 @@
       return `https://search.naver.com/search.naver?query=${encodeURIComponent(query)}`;
     }
 
-    function purgeImageMemory() {
+    function clearAnalysisResidue() {
+      activeSessionToken += 1;
       activeReceiptBase64 = null;
+      optimizedReceiptCanvas = null;
       const img = document.getElementById('uploadedReceiptImg');
       if (img) { img.src = ""; img.classList.add('hidden'); }
       const preview = document.getElementById('receiptPreviewContainer');
       if (preview) preview.classList.remove('hidden');
-    }
 
-    function clearAnalysisResidue() {
-      activeSessionToken += 1;
-      purgeImageMemory();
       currentShopAddress = ""; currentShopName = ""; syncBoxRatio = null;
       ['part1Date', 'part1ShopOcr', 'part1ShopName'].forEach(id => {
         const el = document.getElementById(id);
@@ -444,11 +434,34 @@
       ctx.fillRect(0, 0, outW, outH);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      if ('filter' in ctx) {
-        ctx.filter = 'contrast(1.12) brightness(1.03)';
-      }
+      if ('filter' in ctx) ctx.filter = 'contrast(1.12) brightness(1.03)';
       ctx.drawImage(rawCanvas, 0, 0, outW, outH);
       return outCanvas;
+    }
+
+    function buildOverlapSlices(canvas) {
+      const w = canvas.width;
+      const h = canvas.height;
+      if (h <= LONG_RECEIPT_HEIGHT_THRESHOLD && h / Math.max(w, 1) <= 2.5) {
+        return [canvas.toDataURL('image/jpeg', OPTIMAL_JPEG_QUALITY)];
+      }
+
+      const step = Math.max(800, SLICE_HEIGHT - SLICE_OVERLAP);
+      const slices = [];
+      for (let sy = 0; sy < h; sy += step) {
+        const sh = Math.min(SLICE_HEIGHT, h - sy);
+        if (sh < 140 && slices.length > 0) break;
+        const sliceCanvas = document.createElement('canvas');
+        sliceCanvas.width = w;
+        sliceCanvas.height = sh;
+        const sctx = sliceCanvas.getContext('2d', { alpha: false });
+        sctx.fillStyle = '#ffffff';
+        sctx.fillRect(0, 0, w, sh);
+        sctx.drawImage(canvas, 0, sy, w, sh, 0, 0, w, sh);
+        slices.push(sliceCanvas.toDataURL('image/jpeg', OPTIMAL_JPEG_QUALITY));
+        if (sy + sh >= h) break;
+      }
+      return slices;
     }
 
     function confirmCrop() {
@@ -458,8 +471,8 @@
         imageSmoothingQuality: 'high'
       });
 
-      const optimizedCanvas = enhanceReceiptCanvas(rawCroppedCanvas);
-      activeReceiptBase64 = optimizedCanvas.toDataURL('image/jpeg', OPTIMAL_JPEG_QUALITY);
+      optimizedReceiptCanvas = enhanceReceiptCanvas(rawCroppedCanvas);
+      activeReceiptBase64 = optimizedReceiptCanvas.toDataURL('image/jpeg', OPTIMAL_JPEG_QUALITY);
 
       const img = document.getElementById('uploadedReceiptImg');
       if (img) { img.src = activeReceiptBase64; img.classList.remove('hidden'); }
@@ -480,16 +493,103 @@
     }
 
     function waitNextPaint() {
-      return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 60)));
+      return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 20)));
+    }
+
+    async function requestOcrSlice(base64Img) {
+      const response = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'ocr', image: base64Img })
+      });
+      const textResult = await response.text();
+      let result;
+      try { result = JSON.parse(textResult); } catch (err) { throw new Error(`서버 응답 파싱 실패: ${textResult.substring(0, 80)}`); }
+      if (!response.ok) throw new Error(result.error || `서버 통신 오류 (${response.status})`);
+      return result;
+    }
+
+    function mergeSliceResults(sliceResults) {
+      const merged = {
+        activeModel: sliceResults[0]?.activeModel || '3.6-flash',
+        shopOcr: '정보없음',
+        shopName: '정보없음',
+        shopConfidence: 'none',
+        date: '-',
+        address: '정보없음',
+        overallElements: [],
+        products: [],
+        receiptTotal: 0
+      };
+
+      for (const res of sliceResults) {
+        if (!res) continue;
+        if (merged.shopOcr === '정보없음' && res.shopOcr && res.shopOcr !== '정보없음') merged.shopOcr = res.shopOcr;
+        if (merged.shopName === '정보없음' && res.shopName && res.shopName !== '정보없음') {
+          merged.shopName = res.shopName;
+          merged.shopConfidence = res.shopConfidence || 'official';
+        }
+        if ((merged.date === '-' || merged.date === '미확인') && res.date && res.date !== '-' && res.date !== '미확인') {
+          merged.date = res.date;
+        }
+        if (merged.address === '정보없음' && res.address && res.address !== '정보없음') merged.address = res.address;
+        if (res.receiptTotal > merged.receiptTotal) merged.receiptTotal = res.receiptTotal;
+      }
+
+      const seenItemKeys = new Set();
+      for (const res of sliceResults) {
+        for (const item of (res?.products || [])) {
+          const normName = (item.productOcr || '').replace(/\s+/g, '').toLowerCase();
+          const key = `${normName}__${Number(item.finalPrice || item.totalPrice || 0)}`;
+          if (seenItemKeys.has(key)) continue;
+          seenItemKeys.add(key);
+          merged.products.push(item);
+        }
+      }
+
+      const seenEtcKeys = new Set();
+      for (const res of sliceResults) {
+        for (const el of (res?.overallElements || [])) {
+          const key = `${(el.name || '').trim()}__${Number(el.amount || 0)}`;
+          if (seenEtcKeys.has(key)) continue;
+          seenEtcKeys.add(key);
+          merged.overallElements.push(el);
+        }
+      }
+
+      if (merged.products.length === 0 && merged.receiptTotal > 0) {
+        const fallbackTitle = (merged.shopName && merged.shopName !== '정보없음')
+          ? `${merged.shopName} (일괄 결제)`
+          : '카드 매출전표 일괄 결제';
+        merged.products.push({
+          productOcr: fallbackTitle,
+          productAi: fallbackTitle,
+          productSpec: '',
+          productCode: '',
+          totalPrice: String(merged.receiptTotal),
+          discount: '0',
+          finalPrice: String(merged.receiptTotal),
+          referenceUrl: ''
+        });
+      }
+
+      const sumProductsFinal = merged.products.reduce((acc, p) => acc + Number(p.finalPrice || 0), 0);
+      const sumOverallEtc = merged.overallElements.reduce((acc, el) => acc + Number(el.amount || 0), 0);
+      if (merged.receiptTotal > 0) {
+        const discrepancy = merged.receiptTotal - (sumProductsFinal + sumOverallEtc);
+        if (discrepancy !== 0) merged.overallElements.push({ name: '오류 보정액', amount: String(discrepancy) });
+      }
+
+      return merged;
     }
 
     async function startReceiptAnalysis() {
-      if (!activeReceiptBase64) { alert('사진을 먼저 첨부해 주세요.'); return; }
+      if (!activeReceiptBase64 && !optimizedReceiptCanvas) { alert('사진을 먼저 첨부해 주세요.'); return; }
       const sessionToken = ++activeSessionToken;
 
       currentShopName = ""; currentShopAddress = "";
       const scanBadge = document.getElementById('scanStatusBadge');
-      if(scanBadge) { scanBadge.innerText = '● 1단계 정밀 판독 중...'; scanBadge.className = 'text-[11px] bg-blue-50 text-blue-700 border border-blue-300 font-extrabold px-2.5 py-0.5 rounded-full'; }
+      if(scanBadge) { scanBadge.innerText = '● 고속 판독 중...'; scanBadge.className = 'text-[11px] bg-blue-50 text-blue-700 border border-blue-300 font-extrabold px-2.5 py-0.5 rounded-full'; }
 
       ['part1ShopOcr', 'part1ShopName'].forEach(id => document.getElementById(id).innerText = '정보없음');
       document.getElementById('part1Date').innerText = '-';
@@ -506,15 +606,13 @@
       if(scannerLine) scannerLine.classList.remove('hidden');
 
       try {
-        const response = await fetch('/api/analyze', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ mode: 'ocr', image: activeReceiptBase64 })
-        });
-        const textResult = await response.text();
-        let result;
-        try { result = JSON.parse(textResult); } catch (err) { throw new Error(`서버 응답 파싱 실패: ${textResult.substring(0, 80)}`); }
-        if (!response.ok) throw new Error(result.error || `서버 통신 오류 (${response.status})`);
+        const slices = optimizedReceiptCanvas ? buildOverlapSlices(optimizedReceiptCanvas) : [activeReceiptBase64];
+        if (slices.length > 1 && scanBadge) {
+          scanBadge.innerText = `● 긴 영수증 ${slices.length}분할 병렬 판독 중...`;
+        }
+
+        const sliceResults = await Promise.all(slices.map((s) => requestOcrSlice(s)));
+        const result = slices.length > 1 ? mergeSliceResults(sliceResults) : sliceResults[0];
 
         if (sessionToken !== activeSessionToken) return;
         if(scannerLine) scannerLine.classList.add('hidden');
@@ -539,7 +637,7 @@
       const scanBadge = document.getElementById('scanStatusBadge');
       const brandForSearch = extractPureBrand(currentShopName);
       const loopStartTime = Date.now();
-      const BATCH_SIZE = 4;
+      const BATCH_SIZE = 6;
       let completedCount = 0;
 
       const refineSingleItem = async (item, index) => {
@@ -572,15 +670,9 @@
           if (sessionToken !== activeSessionToken) return;
           if (res.ok) {
             const refineData = await res.json();
-            if (refineData && refineData.productAi) {
-              products[index].productAi = refineData.productAi;
-            }
-            if (refineData && refineData.productSpec) {
-              products[index].productSpec = refineData.productSpec;
-            }
-            if (refineData && refineData.referenceUrl) {
-              products[index].referenceUrl = refineData.referenceUrl;
-            }
+            if (refineData?.productAi) products[index].productAi = refineData.productAi;
+            if (refineData?.productSpec) products[index].productSpec = refineData.productSpec;
+            if (refineData?.referenceUrl) products[index].referenceUrl = refineData.referenceUrl;
           }
         } catch (err) {}
 

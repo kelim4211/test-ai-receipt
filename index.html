@@ -220,11 +220,12 @@
   <script>
     const ADMIN_SECRET_PREFIX = "2026127727";
     const TOTAL_REFINE_BUDGET_MS = 180000;
+    const TARGET_RECEIPT_WIDTH = 1500;
+    const MAX_RECEIPT_HEIGHT = 16000;
+    const OPTIMAL_JPEG_QUALITY = 0.88;
 
     const KNOWN_BRAND_OR_MAKER_REGEX =
-      /(?:CJ|백설|비비고|해찬들|농심|오뚜기|삼양|동원|오리온|롯데|해태|빙그레|매일|서울우유|남양|풀무원|사조|대상|청정원|광동|코카콜라|펩시|하이트|진로|카스|켈리|테라|소소한하루|피코크|노브랜드|다이소|올리브영|나이키|NIKE|다비치)/i;
-
-    const STORE_NEEDED_REGEX = /(?:PB|자체|매장|점포|정육|청과|야채|과일|생선|반찬|도시락|김밥|빵|워크|홈피스)/i;
+      /(?:CJ|백설|비비고|해찬들|농심|오뚜기|삼양|동원|오리온|롯데|해태|빙그레|매일|서울우유|남양|풀무원|사조|대상|청정원|광동|코카콜라|펩시|하이트|진로|카스|켈리|테라|소소한하루|피코크|노브랜드|올리브영|나이키|NIKE|다비치|크런키|하이아이|스위스미스|맥심|카누|포카리스웨트|게토레이|칠성|삼다수|백산수|아이시스|비타500|레쓰비|조지아|썬키스트|델몬트|해태제과|크라운|농심켈로그|시리얼|아몬드브리즈|오트사이드|미닛메이드|트로피카나)/i;
 
     let currentShopAddress = "", currentShopName = "", activeReceiptBase64 = null, cropperInstance = null, currentSelectedSource = "", syncBoxRatio = null;
     let activeSessionToken = 0;
@@ -284,35 +285,54 @@
       return (brand = brand.replace(/\s+/g, " ").trim()).length >= 2 ? brand : "";
     }
 
-    function stripUnwantedChars(raw) {
-      return (raw || '')
+    function extractCoreProductKeyword(raw) {
+      const preCleaned = (raw || '')
         .replace(/^\((?:G|기획|행사|증정|냉동|냉장|특가)\)\s*/gi, '')
         .replace(/\([^)]*$/g, '')
+        .replace(/\([^)]*\)/g, ' ')
+        .trim();
+
+      const specRegex = /(?:\d+(?:\.\d+)?\s*(?:kg|g|ml|mL|L|l|mg|oz|cm|mm)\s*(?:[*xX×]\s*\d+)?|\d+(?:\.\d+)?\s*(?:개|입|봉|팩|병|캔|컵|매|롤|ea|EA|p|P|ct|CT)\b|[*xX×]\s*\d+|\b\d+\s*[*xX×]\b|\d+\s*(?:g|ml|mL|L|l)?\s*[*xX×]$|\d+\s*m$)/gi;
+      const withoutSpecs = preCleaned.replace(specRegex, ' ');
+
+      const cleaned = withoutSpecs
         .replace(/[^가-힣a-zA-Z0-9\s._-]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
+
+      return cleaned || preCleaned.replace(/[^가-힣a-zA-Z0-9\s._-]/g, ' ').replace(/\s+/g, ' ').trim();
     }
 
     function buildRagSearchKeyword(item) {
       const rawOcr = (item.productOcr || item.productAi || "").trim();
-      const cleanOcr = stripUnwantedChars(rawOcr);
+      const coreKeyword = extractCoreProductKeyword(rawOcr);
       const cleanBrand = extractPureBrand(currentShopName);
+      const productCode = (item.productCode || "").trim();
 
-      const hasProductBrand = KNOWN_BRAND_OR_MAKER_REGEX.test(cleanOcr);
-      const needsStoreContext =
-        STORE_NEEDED_REGEX.test(cleanOcr) ||
-        cleanOcr.replace(/[^가-힣a-zA-Z0-9]/g, '').length <= 3;
+      const hasBrand = KNOWN_BRAND_OR_MAKER_REGEX.test(coreKeyword);
+
+      if (hasBrand) {
+        return coreKeyword;
+      }
 
       const parts = [];
-      if (!hasProductBrand && needsStoreContext && cleanBrand && !cleanOcr.includes(cleanBrand)) {
+      if (cleanBrand && !coreKeyword.includes(cleanBrand)) {
         parts.push(cleanBrand);
       }
-      if (cleanOcr) parts.push(cleanOcr);
+      if (coreKeyword) {
+        parts.push(coreKeyword);
+      }
+      if (productCode && !coreKeyword.includes(productCode)) {
+        parts.push(productCode);
+      }
 
       return parts.join(" ").replace(/\s+/g, " ").trim();
     }
 
     function getSmartSearchURL(item) {
+      if (item && item.referenceUrl && /^https?:\/\//i.test(item.referenceUrl)) {
+        return item.referenceUrl;
+      }
       const query = buildRagSearchKeyword(item);
       return `https://search.naver.com/search.naver?query=${encodeURIComponent(query)}`;
     }
@@ -401,16 +421,50 @@
       event.target.value = "";
     }
 
+    function enhanceReceiptCanvas(rawCanvas) {
+      const srcW = rawCanvas.width;
+      const srcH = rawCanvas.height;
+      if (!srcW || !srcH) return rawCanvas;
+
+      let outW = srcW;
+      let outH = srcH;
+
+      // 긴 영수증의 글자 가독성을 위해 가로 폭 기준으로 해상도를 유지
+      if (outW > TARGET_RECEIPT_WIDTH) {
+        const scale = TARGET_RECEIPT_WIDTH / outW;
+        outW = Math.round(outW * scale);
+        outH = Math.round(outH * scale);
+      }
+      if (outH > MAX_RECEIPT_HEIGHT) {
+        const scale = MAX_RECEIPT_HEIGHT / outH;
+        outW = Math.round(outW * scale);
+        outH = Math.round(outH * scale);
+      }
+
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = outW;
+      outCanvas.height = outH;
+      const ctx = outCanvas.getContext('2d', { alpha: false });
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, outW, outH);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      if ('filter' in ctx) {
+        ctx.filter = 'contrast(1.12) brightness(1.03)';
+      }
+      ctx.drawImage(rawCanvas, 0, 0, outW, outH);
+      return outCanvas;
+    }
+
     function confirmCrop() {
       if (!cropperInstance) return;
-      const croppedCanvas = cropperInstance.getCroppedCanvas({
-        maxWidth: 2000,
-        maxHeight: 6000,
+      const rawCroppedCanvas = cropperInstance.getCroppedCanvas({
         imageSmoothingEnabled: true,
         imageSmoothingQuality: 'high'
       });
 
-      activeReceiptBase64 = croppedCanvas.toDataURL('image/jpeg', 0.92);
+      const optimizedCanvas = enhanceReceiptCanvas(rawCroppedCanvas);
+      activeReceiptBase64 = optimizedCanvas.toDataURL('image/jpeg', OPTIMAL_JPEG_QUALITY);
 
       const img = document.getElementById('uploadedReceiptImg');
       if (img) { img.src = activeReceiptBase64; img.classList.remove('hidden'); }
@@ -524,6 +578,9 @@
             const refineData = await res.json();
             if (refineData && refineData.productAi) {
               products[index].productAi = refineData.productAi;
+            }
+            if (refineData && refineData.referenceUrl) {
+              products[index].referenceUrl = refineData.referenceUrl;
             }
           }
         } catch (err) {}
@@ -647,7 +704,6 @@
       });
       cardListContainer.appendChild(fragment);
 
-      // 고정 4단 구조: 품목 정가 합계 -> └ 품목 할인 합계 -> └ 전체 일괄 할인 -> 최종 결제 금액
       const summaryContainer = document.getElementById('summaryItemsContainer');
       if(summaryContainer) {
         const overallDiscountSum = overallElements.reduce((acc, el) => {

@@ -313,7 +313,20 @@
       return fallbackLabel ? `<span class="text-red-600">${fallbackLabel}</span>` : '';
     }
 
-    openDefinitionModal
+    function openDefinitionModal(item) {
+      const titleEl = document.getElementById('definitionModalTitle');
+      const bodyEl = document.getElementById('definitionModalBody');
+      const modalEl = document.getElementById('definitionModal');
+      if (!modalEl) return;
+
+      const codeLabel = (item?.categoryLabel || '').trim() || '분류코드 미확정';
+      const defText = (item?.codeDefinition || '').trim() || '해당 4자리 분류코드에 대한 항목정의를 아직 찾지 못했습니다.';
+
+      if (titleEl) titleEl.textContent = `항목정의 (${codeLabel})`;
+      if (bodyEl) bodyEl.textContent = defText;
+
+      modalEl.classList.remove('hidden');
+    }
 
     function closeDefinitionModal() {
       const modalEl = document.getElementById('definitionModal');

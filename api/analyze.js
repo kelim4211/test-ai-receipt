@@ -1,14 +1,17 @@
 export const maxDuration = 30;
 
 const TARGET_MODEL = 'gemini-3.6-flash';
-const SINGLE_ITEM_TIMEOUT_MS = 12000;
+const SINGLE_ITEM_TIMEOUT_MS = 8000;
 
 const KNOWN_BRAND_PATTERN =
-  /(?:CJ|백설|비비고|해찬들|농심|오뚜기|삼양|동원|오리온|롯데|해태|빙그레|매일|서울우유|남양|풀무원|사조|대상|청정원|광동|코카콜라|펩시|하이트|진로|카스|켈리|테라|소소한하루|피코크|노브랜드|올리브영|나이키|NIKE|다비치|크런키|하이아이|스위스미스|맥심|카누|포카리스웨트|게토레이|칠성|삼다수|백산수|아이시스|비타500|레쓰비|조지아|썬키스트|델몬트|해태제과|크라운|농심켈로그|시리얼|아몬드브리즈|오트사이드|미닛메이드|트로피카나)/i;
+  /(?:CJ|백설|비비고|해찬들|농심|오뚜기|삼양|동원|오리온|롯데|해태|빙그레|매일|서울우유|남양|풀무원|사조|대상|청정원|광동|코카콜라|펩시|하이트|진로|카스|켈리|테라|소소한하루|피코크|노브랜드|올리브영|나이키|NIKE|다비치|크런키|하이아이|스위스미스|맥심|카누|포카리스웨트|게토레이|칠성|삼다수|백산수|아이시스|비타500|레쓰비|조지아|썬키스트|델몬트|해태제과|크라운|농심켈로그|시리얼|아몬드브리즈|오트사이드|미닛메이드|트로피카나|코젤|파울라너|기네스|하이네켄|칭따오|삿포로|아사히|버드와이저|스텔라|호가든|참이슬|새로|처음처럼|클라우드|산토리|에스트렐라)/i;
+
+const ALCOHOL_OR_ADULT_PATTERN =
+  /(?:맥주|흑맥주|라거|에일|바이스비어|필스너|소주|와인|막걸리|사케|위스키|보드카|럼|진|하이볼|캔맥주|병맥주|코젤|파울라너|기네스|하이네켄|칭따오|삿포로|아사히|버드와이저|스텔라|호가든|테라|카스|켈리|참이슬|새로|처음처럼)/i;
 
 function splitKeywordAndSpecs(raw) {
   const preCleaned = (raw || '')
-    .replace(/^\((?:G|기획|행사|증정|냉동|냉장|특가)\)\s*/gi, '')
+    .replace(/^\((?:G\vert{}기획\vert{}행사\vert{}증정\vert{}냉동\vert{}냉장\vert{}특가)\)\s*/gi, '')
     .replace(/\([^)]*$/g, '')
     .replace(/\([^)]*\)/g, ' ')
     .trim();
@@ -18,7 +21,7 @@ function splitKeywordAndSpecs(raw) {
   }
 
   const clueMatches = [];
-  const specRegex = /(?:\d+(?:\.\d+)?\s*(?:kg|g|ml|mL|L|l|mg|oz|cm|mm)\s*(?:[*xX×]\s*\d+)?|\d+(?:\.\d+)?\s*(?:개|입|봉|팩|병|캔|컵|매|롤|ea|EA|p|P|ct|CT)\b|[*xX×]\s*\d+|\b\d+\s*[*xX×]\b|\d+\s*(?:g|ml|mL|L|l)?\s*[*xX×]$|\d+\s*m$)/gi;
+  const specRegex = /(?:\d+(?:\.\d+)?\s*(?:kg|g|ml|mL|L|l|mg|oz|cm|mm)\s*(?:[*xX×]\s*\d+)?|\d+(?:\.\d+)?\s*(?:개|입|봉|팩|병|캔|컵|매|롤|ea|EA|p|P|ct|CT)\b|[*xX×]\s*\d+|\b\d+\s*[*xX×]\b|\d+\s*(?:g|ml|mL|L|l)?\s*[*xX×]$\vert{}\d+\s*m$)/gi;
 
   const withoutSpecs = preCleaned.replace(specRegex, (match) => {
     const trimmedMatch = match.trim();
@@ -117,6 +120,53 @@ function isGroundedInSearchResult(ocr, coreKeyword, candidateName) {
   return (orderedCharHits / normalizedCore.length) >= 0.55 && bigramHits >= 1;
 }
 
+async function fallbackWithoutSearch(apiUrl, ocr, coreKeyword, specText, priceText, brandCtx) {
+  const cleanBase = coreKeyword || ocr;
+  const isAdultOrAlcohol = ALCOHOL_OR_ADULT_PATTERN.test(`${ocr} ${cleanBase}`);
+
+  try {
+    const res = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        system_instruction: {
+          parts: [{
+            text: `한국 유통 상품명 및 제품 특성 정리기입니다. 검색 제한(성인인증 등)으로 외부 검색 결과가 비어 있을 때, 입력된 상품명·규격·매장 단서로 수량/규격/판촉문구를 제외한 순수 제품명과 핵심 용도·재질·형태(30자 이내)를 한 줄로 출력하십시오.
+형식: 순수제품명 | 제품특성요약
+규칙: 설명·따옴표·줄바꿈 없이 한 줄만 출력하고, 확인이 어려우면 순수제품명에 "${cleanBase}"를 두십시오.`
+          }]
+        },
+        generationConfig: {
+          max_output_tokens: 256,
+          thinkingConfig: { thinkingBudget: 0 }
+        },
+        contents: [{
+          parts: [{
+            text: `원본OCR="${ocr}" | 핵심명칭="${cleanBase}" | 제외규격="${specText}" | 참고가격="${priceText}" | 상호="${brandCtx || '없음'}" | 성인주류여부="${isAdultOrAlcohol ? '예' : '아니오'}"`
+          }]
+        }]
+      })
+    });
+
+    if (!res.ok) {
+      return { productAi: cleanBase, productSpec: isAdultOrAlcohol ? '주류 상품' : '' };
+    }
+
+    const data = await res.json();
+    const firstLine = (data.candidates?.[0]?.content?.parts?.[0]?.text || '').split('\n')[0].trim();
+    const [rawName = '', rawSpec = ''] = firstLine.split('|');
+    const name = rawName.replace(/^["'`]+|["'`]+$/g, '').trim() || cleanBase;
+    const spec = rawSpec.replace(/^["'`]+|["'`]+$/g, '').trim();
+
+    return {
+      productAi: isGroundedInSearchResult(ocr, coreKeyword, name) ? name : cleanBase,
+      productSpec: (spec && spec !== '미확인' && spec !== '없음') ? spec : (isAdultOrAlcohol ? '주류 상품' : '')
+    };
+  } catch (e) {
+    return { productAi: cleanBase, productSpec: isAdultOrAlcohol ? '주류 상품' : '' };
+  }
+}
+
 async function searchSingleProduct(apiUrl, item, brandCtx) {
   const ocr = (item?.productOcr || '').trim();
   const fallback = { productAi: ocr, productSpec: '', referenceUrl: '', referenceTitle: '', references: [] };
@@ -136,8 +186,8 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
 2. (다건 검색 결과 선택 우선순위) 검색 결과가 여러 개 노출될 때는 반드시 **[① 품번 일치 → ② 용량·수량(규격 단서) 일치 → ③ 브랜드·옵션(색상·맛·형태) 일치]** 순으로 가장 근접한 단일 상품을 선택하십시오. 같은 계열 상품이라도 품번 끝자리나 용량·옵션이 다르면(예: 300ml vs 750ml) 규격 단서("${specText}") 및 참고가격("${priceText}")과 대조해 다른 옵션 상품을 배제하십시오.
 3. (쇼핑·가격비교 최우선 및 온전한 명칭 발췌) 선택된 상품에 대해 쇼핑·가격비교 영역에서 통용되는 온전한 정식 제품명 전체를 발췌하십시오. 영수증 글자가 잘렸거나 줄여진 경우 검색 결과에 근거해 실제 상품명의 전체 명칭을 복원하십시오.
 4. (규격·수량·판촉 문구 제외) 발췌한 제품명에서 수량, 중량, 용량, 입수, 규격(예: 45g, 100g, 500ml, x2, 4개입 등)과 [특가], 무료배송, 1+1, 행사 같은 판촉 문구만 제거하고 **순수한 제품명 전체**를 산출하십시오. 단, 제품 고유명칭의 일부인 단어(예: 바, 콘, 컵, 스틱, 볼 등)는 임의로 빼지 마십시오.
-5. (제품 특성 요약) 검색으로 확인된 실제 상품의 핵심 용도·재질·형태(예: "초콜릿 코팅 비스킷 과자", "접착 테이프형 먼지 제거 롤클리너 리필" 등)를 1문장 이내(30자 내외)로 간결히 정리하십시오.
-6. (안전 폴백) 검색 결과에서 일치하는 실제 상품명을 찾지 못한 경우에만 순수 제품명에 원본 핵심명칭(${coreKeyword || ocr}), 제품 특성에는 "미확인"을 출력하십시오.
+5. (제품 특성 요약) 검색으로 확인된 실제 상품의 핵심 용도·재질·형태를 1문장 이내(30자 내외)로 간결히 정리하십시오.
+6. (성인인증·주류 등 검색 제한 시 자체 보완) 검색 결과가 성인인증 제한 등으로 비어 있거나 불완전한 경우에도 원본 OCR만 되돌리지 말고 실제 상품명과 제품 특성을 파악해 보완하십시오.
 7. 설명, 번호, 따옴표, 줄바꿈, URL 없이 반드시 아래 한 줄 형식으로만 출력하십시오.
 순수제품명 | 제품특성요약`;
 
@@ -153,8 +203,8 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
         system_instruction: { parts: [{ text: refinePrompt }] },
         tools: [{ google_search: {} }],
         generationConfig: {
-          max_output_tokens: 1024,
-          thinkingConfig: { thinkingBudget: 512 }
+          max_output_tokens: 512,
+          thinkingConfig: { thinkingBudget: 256 }
         },
         contents: [{
           parts: [{
@@ -164,7 +214,11 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
       })
     });
 
-    if (!response.ok) return fallback;
+    if (!response.ok) {
+      const alt = await fallbackWithoutSearch(apiUrl, ocr, coreKeyword, specText, priceText, brandCtx);
+      return { ...fallback, ...alt };
+    }
+
     const data = await response.json();
     const rawOut = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
     const firstLine = rawOut.split('\n')[0].trim();
@@ -182,10 +236,22 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
 
     const refs = extractGroundingReferences(data);
     const isMatched = isGroundedInSearchResult(ocr, coreKeyword, cleanedName);
+
+    if (!isMatched && (refs.references.length === 0 || ALCOHOL_OR_ADULT_PATTERN.test(`${ocr} ${coreKeyword}`))) {
+      const alt = await fallbackWithoutSearch(apiUrl, ocr, coreKeyword, specText, priceText, brandCtx);
+      return {
+        productAi: alt.productAi,
+        productSpec: alt.productSpec,
+        referenceUrl: refs.referenceUrl,
+        referenceTitle: refs.referenceTitle,
+        references: refs.references
+      };
+    }
+
     const finalName = isMatched ? cleanedName : (coreKeyword || ocr);
-    const finalSpec = (isMatched && cleanedSpec && cleanedSpec !== '미확인' && cleanedSpec !== '없음')
+    const finalSpec = (cleanedSpec && cleanedSpec !== '미확인' && cleanedSpec !== '없음')
       ? cleanedSpec
-      : '';
+      : (ALCOHOL_OR_ADULT_PATTERN.test(`${ocr} ${finalName}`) ? '주류 상품' : '');
 
     return {
       productAi: finalName,
@@ -195,7 +261,8 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
       references: refs.references
     };
   } catch (e) {
-    return fallback;
+    const alt = await fallbackWithoutSearch(apiUrl, ocr, coreKeyword, specText, priceText, brandCtx);
+    return { ...fallback, ...alt };
   } finally {
     clearTimeout(timer);
   }
@@ -228,11 +295,11 @@ export default async function handler(req, res) {
 - 사업자등록번호, 대표자 성명, 매장 전화번호, 사업장 직통 연락처, 카드번호·승인번호 등 민감·결합 정보는 절대 추출하거나 출력하지 말고 완벽히 배제하십시오.
 
 [가장 중요한 규칙 1: 전체 출력 보장]
-- 긴 영수증이라도 중간에 임의로 생략하거나 멈추지 말고, 영수증에 인쇄된 모든 품목과 마지막 TOTAL 라인까지 누락 없이 100% 전부 출력하십시오.
+- 영수증 조각이든 전체 영수증이든 보이는 모든 품목과 금액 라인을 누락 없이 100% 전부 출력하십시오. (하단 합계가 보이지 않는 분할 조각이면 TOTAL 라인은 생략 가능)
 
 [가장 중요한 규칙 2: 원문 100% 그대로 판독 (추측·자동완성 엄금)]
 - 영수증에 인쇄된 글자가 잘려 있거나 줄임말이라도 절대 단어를 완성하거나 보충하지 말고 인쇄된 글자 그대로 출력하십시오.
-- 붉은 선이나 훼손으로 인해 개별 품목 금액의 앞·뒷자리 숫자가 희미하거나 지워진 경우, 영수증 하단의 합계(TOTAL)·과세·부가세 금액과의 수학적 합산 정합성을 대조하여 실제 금액 숫자를 정확히 복원하십시오.
+- 붉은 선이나 훼손으로 인해 개별 품목 금액의 앞·뒷자리 숫자가 희미하거나 지워진 경우, 주변 금액 및 하단 합계와의 수학적 정합성을 대조해 실제 금액 숫자를 정확히 복원하십시오.
 
 [출력 양식]
 SHOP: 상호명[OCR] | 상호명[AI복원] | 일자(YYYY-MM-DD, 시간 제외) | 주소
@@ -241,8 +308,8 @@ ETC: 항목명 | 부호를포함한금액
 TOTAL: 영수증_최종결제총액
 
 [항목 허용 원칙 (화이트리스트)]
-1. ITEM 라인: 실제 구매한 개별 상품·서비스 내역만 기록하십시오. 개별 품목 내역이 전혀 없는 단독 카드 매출전표인 경우 ITEM 라인을 비워두십시오.
-2. 상품 종속 할인 (ITEM 라인 반영): 특정 개별 품목 바로 아래에 인쇄되어 귀속되는 경우. 한 품목 아래에 2줄 이상의 할인이 연달아 붙어 있으면 모두 합산하여 해당 품목의 '할인액'에 기록하십시오.
+1. ITEM 라인: 실제 구매한 개별 상품·서비스 내역만 기록하십시오.
+2. 상품 종속 할인 (ITEM 라인 반영): 특정 개별 품목 바로 아래에 인쇄되어 귀속되는 경우 모두 합산하여 해당 품목의 '할인액'에 기록하십시오.
 3. ETC 라인 (엄격한 화이트리스트): 오직 품목 합계 외에 최종 결제 금액을 실제로 가감하는 ① '영수증 전체 일괄 할인(쿠폰·통신사·포인트·전체 DC 차감 등, 반드시 음수 - 표기)' 또는 ② '실제 추가 부대비용(봉투값·배달비 등, 양수 + 표기)'만 허용합니다. 공급가액, 부가세, 세액, 과세·면세 물품가액, 총매출, 받은돈, 거스름돈, 할인합계 등 단순 세무·합계 요약 수치는 절대 ETC로 출력하지 마십시오.`;
 
     const response = await fetch(apiUrl, {
@@ -252,7 +319,7 @@ TOTAL: 영수증_최종결제총액
         system_instruction: { parts: [{ text: step1Prompt }] },
         generationConfig: {
           max_output_tokens: 65536,
-          thinkingConfig: { thinkingBudget: 512 }
+          thinkingConfig: { thinkingBudget: 0 }
         },
         contents: [{
           parts: [
@@ -341,33 +408,6 @@ TOTAL: 영수증_최종결제총액
           const isMinus = rawAmt.includes('-') || /할인|DC|차감|쿠폰|포인트|마일리지|에누리/i.test(name.replace(/\s+/g, ''));
           resultData.overallElements.push({ name, amount: isMinus ? `-${amt}` : String(amt) });
         }
-      }
-    }
-
-    if (resultData.products.length === 0 && resultData.receiptTotal > 0) {
-      const fallbackTitle = (resultData.shopName && resultData.shopName !== '정보없음')
-        ? `${resultData.shopName} (일괄 결제)`
-        : '카드 매출전표 일괄 결제';
-      resultData.products.push({
-        productOcr: fallbackTitle,
-        productAi: fallbackTitle,
-        productSpec: '',
-        productCode: '',
-        totalPrice: String(resultData.receiptTotal),
-        discount: '0',
-        finalPrice: String(resultData.receiptTotal),
-        referenceUrl: ''
-      });
-    }
-
-    const sumProductsFinal = resultData.products.reduce((acc, p) => acc + Number(p.finalPrice), 0);
-    const sumOverallEtc = resultData.overallElements.reduce((acc, el) => acc + Number(el.amount), 0);
-    const calculatedTotal = sumProductsFinal + sumOverallEtc;
-
-    if (resultData.receiptTotal > 0) {
-      const discrepancy = resultData.receiptTotal - calculatedTotal;
-      if (discrepancy !== 0) {
-        resultData.overallElements.push({ name: "오류 보정액", amount: String(discrepancy) });
       }
     }
 

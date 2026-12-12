@@ -9,33 +9,29 @@ const KNOWN_BRAND_PATTERN =
 const ALCOHOL_OR_ADULT_PATTERN =
   /(?:맥주|흑맥주|라거|에일|바이스비어|필스너|소주|와인|막걸리|사케|위스키|보드카|럼|진|하이볼|캔맥주|병맥주|코젤|파울라너|기네스|하이네켄|칭따오|삿포로|아사히|버드와이저|스텔라|호가든|테라|카스|켈리|참이슬|새로|처음처럼)/i;
 
+const SPEC_REGEX =
+  /(?:\d+(?:\.\d+)?\s*(?:kg|g|ml|mL|L|l|mg|oz|cm|mm)\s*(?:[*xX×]\s*\d+)?|\d+(?:\.\d+)?\s*(?:개|입|봉|팩|병|캔|컵|매|롤|ea|EA|p|P|ct|CT)\b|[*xX×]\s*\d+|\b\d+\s*[*xX×]\b|\d+\s*m$)/gi;
+
 function splitKeywordAndSpecs(raw) {
   const preCleaned = (raw || '')
-    .replace(/^\((?:G\vert{}기획\vert{}행사\vert{}증정\vert{}냉동\vert{}냉장\vert{}특가)\)\s*/gi, '')
+    .replace(/^\((?:G|기획|행사|증정|냉동|냉장|특가)\)\s*/gi, '')
     .replace(/\([^)]*$/g, '')
     .replace(/\([^)]*\)/g, ' ')
     .trim();
 
-  if (!preCleaned) {
-    return { coreKeyword: '', specClues: '' };
-  }
+  if (!preCleaned) return { coreKeyword: '', specClues: '' };
 
   const clueMatches = [];
-  const specRegex = /(?:\d+(?:\.\d+)?\s*(?:kg|g|ml|mL|L|l|mg|oz|cm|mm)\s*(?:[*xX×]\s*\d+)?|\d+(?:\.\d+)?\s*(?:개|입|봉|팩|병|캔|컵|매|롤|ea|EA|p|P|ct|CT)\b|[*xX×]\s*\d+|\b\d+\s*[*xX×]\b|\d+\s*(?:g|ml|mL|L|l)?\s*[*xX×]$\vert{}\d+\s*m$)/gi;
-
-  const withoutSpecs = preCleaned.replace(specRegex, (match) => {
-    const trimmedMatch = match.trim();
-    if (trimmedMatch) clueMatches.push(trimmedMatch);
+  const withoutSpecs = preCleaned.replace(SPEC_REGEX, (match) => {
+    const trimmed = match.trim();
+    if (trimmed) clueMatches.push(trimmed);
     return ' ';
   });
 
-  const cleanText = (str) => str
-    .replace(/[^가-힣a-zA-Z0-9\s._-]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const normalize = (str) => str.replace(/[^가-힣a-zA-Z0-9\s._-]/g, ' ').replace(/\s+/g, ' ').trim();
 
   return {
-    coreKeyword: cleanText(withoutSpecs) || cleanText(preCleaned),
+    coreKeyword: normalize(withoutSpecs) || normalize(preCleaned),
     specClues: clueMatches.join(' ')
   };
 }
@@ -59,25 +55,23 @@ function buildOptimizedQuery(coreKeyword, brandCtx, productCode) {
 }
 
 function extractGroundingReferences(data) {
-  const candidate = data?.candidates?.[0];
-  const chunks = candidate?.groundingMetadata?.groundingChunks || [];
+  const chunks = data?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
   const refs = [];
   const seen = new Set();
 
   for (const ch of chunks) {
     const uri = ch?.web?.uri || ch?.uri || '';
     const title = (ch?.web?.title || ch?.title || '').trim();
-    if (!uri || !/^https?:\/\//i.test(uri)) continue;
-    if (seen.has(uri)) continue;
+    if (!uri || !/^https?:\/\//i.test(uri) || seen.has(uri)) continue;
     seen.add(uri);
     refs.push({ uri, title });
   }
 
-  const isShoppingOrPriceUrl = (u) =>
-    /(?:shopping|smartstore|brand\.naver|coupang|gmarket|auction|11st|ssg|lotteon|kurly|ohou|daisomall|oliveyoung|danawa|enuri)/i.test(u) ||
-    /(?:쇼핑|가격비교|스마트스토어|공식몰)/i.test(refs.find(r => r.uri === u)?.title || '');
+  const isShoppingOrPrice = (r) =>
+    /(?:shopping|smartstore|brand\.naver|coupang|gmarket|auction|11st|ssg|lotteon|kurly|ohou|daisomall|oliveyoung|danawa|enuri)/i.test(r.uri) ||
+    /(?:쇼핑|가격비교|스마트스토어|공식몰)/i.test(r.title);
 
-  refs.sort((a, b) => Number(isShoppingOrPriceUrl(b.uri)) - Number(isShoppingOrPriceUrl(a.uri)));
+  refs.sort((a, b) => Number(isShoppingOrPrice(b)) - Number(isShoppingOrPrice(a)));
 
   return {
     referenceUrl: refs[0]?.uri || '',
@@ -87,9 +81,7 @@ function extractGroundingReferences(data) {
 }
 
 function isGroundedInSearchResult(ocr, coreKeyword, candidateName) {
-  if (!candidateName || candidateName.length < 2 || candidateName.length > 90) {
-    return false;
-  }
+  if (!candidateName || candidateName.length < 2 || candidateName.length > 90) return false;
   if (candidateName === ocr) return true;
 
   const baseText = (coreKeyword || ocr).trim();
@@ -123,6 +115,7 @@ function isGroundedInSearchResult(ocr, coreKeyword, candidateName) {
 async function fallbackWithoutSearch(apiUrl, ocr, coreKeyword, specText, priceText, brandCtx) {
   const cleanBase = coreKeyword || ocr;
   const isAdultOrAlcohol = ALCOHOL_OR_ADULT_PATTERN.test(`${ocr} ${cleanBase}`);
+  const defaultSpec = isAdultOrAlcohol ? '주류 상품' : '';
 
   try {
     const res = await fetch(apiUrl, {
@@ -148,9 +141,7 @@ async function fallbackWithoutSearch(apiUrl, ocr, coreKeyword, specText, priceTe
       })
     });
 
-    if (!res.ok) {
-      return { productAi: cleanBase, productSpec: isAdultOrAlcohol ? '주류 상품' : '' };
-    }
+    if (!res.ok) return { productAi: cleanBase, productSpec: defaultSpec };
 
     const data = await res.json();
     const firstLine = (data.candidates?.[0]?.content?.parts?.[0]?.text || '').split('\n')[0].trim();
@@ -160,17 +151,17 @@ async function fallbackWithoutSearch(apiUrl, ocr, coreKeyword, specText, priceTe
 
     return {
       productAi: isGroundedInSearchResult(ocr, coreKeyword, name) ? name : cleanBase,
-      productSpec: (spec && spec !== '미확인' && spec !== '없음') ? spec : (isAdultOrAlcohol ? '주류 상품' : '')
+      productSpec: (spec && spec !== '미확인' && spec !== '없음') ? spec : defaultSpec
     };
   } catch (e) {
-    return { productAi: cleanBase, productSpec: isAdultOrAlcohol ? '주류 상품' : '' };
+    return { productAi: cleanBase, productSpec: defaultSpec };
   }
 }
 
 async function searchSingleProduct(apiUrl, item, brandCtx) {
   const ocr = (item?.productOcr || '').trim();
-  const fallback = { productAi: ocr, productSpec: '', referenceUrl: '', referenceTitle: '', references: [] };
-  if (!ocr) return fallback;
+  const emptyRef = { referenceUrl: '', referenceTitle: '', references: [] };
+  if (!ocr) return { productAi: ocr, productSpec: '', ...emptyRef };
 
   const codeText = (item?.productCode || '').trim() || '없음';
   const { coreKeyword, specClues } = splitKeywordAndSpecs(ocr);
@@ -216,12 +207,11 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
 
     if (!response.ok) {
       const alt = await fallbackWithoutSearch(apiUrl, ocr, coreKeyword, specText, priceText, brandCtx);
-      return { ...fallback, ...alt };
+      return { ...emptyRef, ...alt };
     }
 
     const data = await response.json();
-    const rawOut = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    const firstLine = rawOut.split('\n')[0].trim();
+    const firstLine = (data.candidates?.[0]?.content?.parts?.[0]?.text || '').split('\n')[0].trim();
     const [rawNamePart = '', rawSpecPart = ''] = firstLine.split('|');
 
     const cleanedName = rawNamePart
@@ -239,13 +229,7 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
 
     if (!isMatched && (refs.references.length === 0 || ALCOHOL_OR_ADULT_PATTERN.test(`${ocr} ${coreKeyword}`))) {
       const alt = await fallbackWithoutSearch(apiUrl, ocr, coreKeyword, specText, priceText, brandCtx);
-      return {
-        productAi: alt.productAi,
-        productSpec: alt.productSpec,
-        referenceUrl: refs.referenceUrl,
-        referenceTitle: refs.referenceTitle,
-        references: refs.references
-      };
+      return { ...refs, ...alt };
     }
 
     const finalName = isMatched ? cleanedName : (coreKeyword || ocr);
@@ -253,16 +237,10 @@ async function searchSingleProduct(apiUrl, item, brandCtx) {
       ? cleanedSpec
       : (ALCOHOL_OR_ADULT_PATTERN.test(`${ocr} ${finalName}`) ? '주류 상품' : '');
 
-    return {
-      productAi: finalName,
-      productSpec: finalSpec,
-      referenceUrl: refs.referenceUrl,
-      referenceTitle: refs.referenceTitle,
-      references: refs.references
-    };
+    return { productAi: finalName, productSpec: finalSpec, ...refs };
   } catch (e) {
     const alt = await fallbackWithoutSearch(apiUrl, ocr, coreKeyword, specText, priceText, brandCtx);
-    return { ...fallback, ...alt };
+    return { ...emptyRef, ...alt };
   } finally {
     clearTimeout(timer);
   }
@@ -295,7 +273,7 @@ export default async function handler(req, res) {
 - 사업자등록번호, 대표자 성명, 매장 전화번호, 사업장 직통 연락처, 카드번호·승인번호 등 민감·결합 정보는 절대 추출하거나 출력하지 말고 완벽히 배제하십시오.
 
 [가장 중요한 규칙 1: 전체 출력 보장]
-- 영수증 조각이든 전체 영수증이든 보이는 모든 품목과 금액 라인을 누락 없이 100% 전부 출력하십시오. (하단 합계가 보이지 않는 분할 조각이면 TOTAL 라인은 생략 가능)
+- 보이는 모든 품목과 금액 라인을 누락 없이 100% 전부 출력하십시오. (하단 합계가 보이지 않는 분할 조각이면 TOTAL 라인 생략 가능)
 
 [가장 중요한 규칙 2: 원문 100% 그대로 판독 (추측·자동완성 엄금)]
 - 영수증에 인쇄된 글자가 잘려 있거나 줄임말이라도 절대 단어를 완성하거나 보충하지 말고 인쇄된 글자 그대로 출력하십시오.
@@ -323,7 +301,7 @@ TOTAL: 영수증_최종결제총액
         },
         contents: [{
           parts: [
-            { text: "영수증에 인쇄된 모든 품목과 금액을 보충이나 추측 없이 빠르고 정확하게 판독하여 정해진 양식으로 출력하십시오." },
+            { text: "영수증에 인쇄된 모든 품목과 금액을 원문 그대로 빠르고 정확하게 판독하여 정해진 양식으로 출력하십시오." },
             { inline_data: { mime_type: "image/jpeg", data: imageBase64 } }
           ]
         }]

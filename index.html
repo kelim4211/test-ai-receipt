@@ -245,7 +245,7 @@
     const SLICE_OVERLAP = 180;
 
     const KNOWN_BRAND_OR_MAKER_REGEX =
-      /(?:CJ|백설|비비고|해찬들|농심|오뚜기|삼양|동원|오리온|롯데|해태|빙그레|매일|서울우유|남양|풀무원|사조|대상|청정원|광동|코카콜라|펩시|하이트|진로|카스|켈리|테라|소소한하루|피코크|노브랜드|올리브영|나이키|NIKE|다비치|크런키|하이아이|스위스미스|맥심|카누|포카리스웨트|게토레이|칠성|삼다수|백산수|아이시스|비타500|레쓰비|조지아|썬키스트|델몬트|해태제과|크라운|농심켈로그|시리얼|아몬드브리즈|오트사이드|미닛메이드|트로피카나|코젤|파울라너|기네스|하이네켄|칭따오|삿포로|아사히|버드와이저|스텔라|호가든|참이슬|새로|처음처럼|클라우드|산토리|에스트렐라)/i;
+      /(?:CJ|백설|비비고|해찬들|농심|오뚜기|삼양|동원|오리온|롯데|해태|빙그레|매일|서울우유|남양|풀무원|사조|대상|청정원|광동|코카콜라|펩시|하이트|진로|카스|켈리|테라|소소한하루|크런키|하이아이|스위스미스|맥심|카누|포카리스웨트|게토레이|칠성|삼다수|백산수|아이시스|비타500|레쓰비|조지아|썬키스트|델몬트|해태제과|크라운|농심켈로그|아몬드브리즈|오트사이드|미닛메이드|트로피카나|코젤|파울라너|기네스|하이네켄|칭따오|삿포로|아사히|버드와이저|스텔라|호가든|참이슬|새로|처음처럼|클라우드|산토리|에스트렐라|노브랜드|No\s*Brand|피코크|PEACOCK|자주|JAJU|심플리쿡|유어스|YOUUS|혜자로운|오모리|공화춘|점보도시락|헤이루|HEYROO|연세우유|고대1905|득템|세븐셀렉트|7-SELECT|이프레쏘|아임e|민생|요리하다|오늘좋은|온리프라이스|시그니처|홈플러스시그니처|이춘삼|당당치킨|곰곰|탐사|코멧|커클랜드|KIRKLAND|트레이더스|올리브영|브링그린|웨이크메이크|필리밀리|바이오힐보|라운드랩|닥터지|다이소|모던하우스|무인양품|MUJI|나이키|NIKE|아디다스|뉴발란스|유니클로|탑텐|스파오)/i;
 
     const SPEC_STRIP_REGEX =
       /(?:\d+(?:\.\d+)?\s*(?:kg|g|ml|mL|L|l|mg|oz|cm|mm)\s*(?:[*xX×]\s*\d+)?|\d+(?:\.\d+)?\s*(?:개|입|봉|팩|병|캔|컵|매|롤|ea|EA|p|P|ct|CT)\b|[*xX×]\s*\d+|\b\d+\s*[*xX×]\b|\d+\s*m$)/gi;
@@ -258,6 +258,8 @@
       clearAnalysisResidue();
       const modal = document.getElementById('cropperModal');
       if (modal) modal.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+      const pwInput = document.getElementById('authPasswordInput');
+      if (pwInput) pwInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') verifyPassword(); });
     });
 
     function getSystemYearMonth() {
@@ -280,17 +282,31 @@
       }
     }
 
-    function verifyPassword() {
-      const inputVal = document.getElementById('authPasswordInput').value.trim();
-      const currentYM = getSystemYearMonth();
+    async function verifyPassword() {
+      const inputEl = document.getElementById('authPasswordInput');
+      const inputVal = inputEl.value.trim();
+      if (!inputVal) {
+        alert('암호를 입력해주세요.');
+        return;
+      }
 
-      if (inputVal === ADMIN_SECRET_PREFIX) {
-        sessionStorage.setItem('receipt_app_auth', 'true');
-        sessionStorage.setItem('receipt_app_month', currentYM);
-        document.getElementById('authModal').classList.add('hidden');
-      } else {
-        alert('암호가 올바르지 않습니다. 다시 확인해주세요.');
-        document.getElementById('authPasswordInput').value = '';
+      try {
+        const res = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'auth', password: inputVal })
+        });
+
+        if (res.ok) {
+          sessionStorage.setItem('receipt_app_auth', 'true');
+          sessionStorage.setItem('receipt_app_month', getSystemYearMonth());
+          document.getElementById('authModal').classList.add('hidden');
+        } else {
+          alert('암호가 올바르지 않습니다. 다시 확인해주세요.');
+          inputEl.value = '';
+        }
+      } catch (e) {
+        alert('서버 연결에 실패했습니다. 잠시 후 다시 시도해주세요.');
       }
     }
 
@@ -340,10 +356,31 @@
 
     function extractPureBrand(raw) {
       if (!raw || raw.includes("정보없음")) return "";
-      let brand = raw.trim().replace(/\(주\)|\(유\)|\(사\)|주식회사|유한회사/g, "").replace(/[_/]/g, " ");
-      brand = brand.replace(/\s*[가-힣A-Za-z0-9]+(본점|지점|점|호점|역점|센터)\b.*$/g, "").replace(/(본점|지점|직영점)\b.*$/g, "");
-      ['다이소', '이마트', '홈플러스', '코스트코', '올리브영', '노브랜드', '다비치안경', '나이키'].forEach(b => { if (brand.includes(b)) brand = b; });
-      return (brand = brand.replace(/\s+/g, " ").trim()).length >= 2 ? brand : "";
+      let brand = raw.trim()
+        .replace(/\(주\)|\(유\)|\(사\)|주식회사|유한회사|AI\s*추정|\(추정\)/gi, "")
+        .replace(/[_/·()-]/g, " ");
+
+      brand = brand
+        .replace(/\s+[가-힣A-Za-z0-9]+(?:역점|공항점|터미널점|휴게소점|백화점점|아울렛점|몰점|센터점|본점|지점|호점|점)\b.*$/g, "")
+        .replace(/\s+(?:본점|지점|직영점|가맹점|매장|점)\b.*$/g, "")
+        .replace(/[가-힣A-Za-z0-9]+(?:역점|지점|본점|호점)\b/g, "");
+
+      const knownStores = [
+        'CU', 'GS25', '세븐일레븐', '이마트24', '미니스톱', '씨스페이스',
+        '이마트', '트레이더스', '홈플러스', '롯데마트', '코스트코', '하나로마트',
+        '올리브영', '다이소', '나이키', 'NIKE', '다비치안경', '다비치',
+        '스타벅스', '투썸플레이스', '투썸', '메가커피', '메가MGC커피', '컴포즈커피', '컴포즈', '빽다방', '이디야커피', '이디야', '할리스', '폴바셋',
+        '맥도날드', '롯데리아', '버거킹', '맘스터치', 'KFC', '파리바게뜨', '뚜레쥬르', '던킨', '배스킨라빈스'
+      ];
+
+      const cleaned = brand.replace(/\s+/g, " ").trim();
+      for (const store of knownStores) {
+        if (new RegExp(`(^|\\s)${store.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`, 'i').test(cleaned) || cleaned.toUpperCase().includes(store.toUpperCase())) {
+          return store;
+        }
+      }
+
+      return cleaned.length >= 2 ? cleaned : "";
     }
 
     function extractCoreProductKeyword(raw) {
@@ -362,12 +399,14 @@
         ? item.productAi
         : (item.productOcr || "");
       const coreKeyword = extractCoreProductKeyword(sourceName.trim());
-      const cleanBrand = extractPureBrand(currentShopName);
+      const cleanStore = extractPureBrand(currentShopName);
       const productCode = (item.productCode || "").trim();
-      const hasBrand = KNOWN_BRAND_OR_MAKER_REGEX.test(coreKeyword);
+      const hasBrandOrPb = KNOWN_BRAND_OR_MAKER_REGEX.test(coreKeyword);
 
       const parts = [];
-      if (!hasBrand && cleanBrand && !coreKeyword.includes(cleanBrand)) parts.push(cleanBrand);
+      if (!hasBrandOrPb && cleanStore && !coreKeyword.toLowerCase().includes(cleanStore.toLowerCase())) {
+        parts.push(cleanStore);
+      }
       if (coreKeyword) parts.push(coreKeyword);
       if (productCode && !coreKeyword.includes(productCode)) parts.push(productCode);
 

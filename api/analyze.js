@@ -4,7 +4,7 @@ const TARGET_MODEL = 'gemini-3.6-flash';
 const SINGLE_ITEM_TIMEOUT_MS = 9000;
 
 const KNOWN_BRAND_PATTERN =
-  /(?:CJ|백설|비비고|해찬들|농심|오뚜기|삼양|동원|오리온|롯데|해태|빙그레|매일|서울우유|남양|풀무원|사조|대상|청정원|광동|코카콜라|펩시|하이트|진로|카스|켈리|테라|소소한하루|피코크|노브랜드|올리브영|나이키|NIKE|다비치|크런키|하이아이|스위스미스|맥심|카누|포카리스웨트|게토레이|칠성|삼다수|백산수|아이시스|비타500|레쓰비|조지아|썬키스트|델몬트|해태제과|크라운|농심켈로그|시리얼|아몬드브리즈|오트사이드|미닛메이드|트로피카나|코젤|파울라너|기네스|하이네켄|칭따오|삿포로|아사히|버드와이저|스텔라|호가든|참이슬|새로|처음처럼|클라우드|산토리|에스트렐라)/i;
+  /(?:CJ|백설|비비고|해찬들|농심|오뚜기|삼양|동원|오리온|롯데|해태|빙그레|매일|서울우유|남양|풀무원|사조|대상|청정원|광동|코카콜라|펩시|하이트|진로|카스|켈리|테라|소소한하루|크런키|하이아이|스위스미스|맥심|카누|포카리스웨트|게토레이|칠성|삼다수|백산수|아이시스|비타500|레쓰비|조지아|썬키스트|델몬트|해태제과|크라운|농심켈로그|아몬드브리즈|오트사이드|미닛메이드|트로피카나|코젤|파울라너|기네스|하이네켄|칭따오|삿포로|아사히|버드와이저|스텔라|호가든|참이슬|새로|처음처럼|클라우드|산토리|에스트렐라|노브랜드|No\s*Brand|피코크|PEACOCK|자주|JAJU|심플리쿡|유어스|YOUUS|혜자로운|오모리|공화춘|점보도시락|헤이루|HEYROO|연세우유|고대1905|득템|세븐셀렉트|7-SELECT|이프레쏘|아임e|민생|요리하다|오늘좋은|온리프라이스|시그니처|홈플러스시그니처|이춘삼|당당치킨|곰곰|탐사|코멧|커클랜드|KIRKLAND|트레이더스|올리브영|브링그린|웨이크메이크|필리밀리|바이오힐보|라운드랩|닥터지|다이소|모던하우스|무인양품|MUJI|나이키|NIKE|아디다스|뉴발란스|유니클로|탑텐|스파오)/i;
 
 const ALCOHOL_OR_ADULT_PATTERN =
   /(?:맥주|흑맥주|라거|에일|바이스비어|필스너|소주|와인|막걸리|사케|위스키|보드카|럼|진|하이볼|캔맥주|병맥주|코젤|파울라너|기네스|하이네켄|칭따오|삿포로|아사히|버드와이저|스텔라|호가든|테라|카스|켈리|참이슬|새로|처음처럼)/i;
@@ -659,15 +659,25 @@ function splitKeywordAndSpecs(raw) {
   };
 }
 
+function sanitizeStoreBranchText(rawBrand) {
+  if (!rawBrand) return '';
+  return rawBrand
+    .replace(/\(주\)|\(유\)|\(사\)|주식회사|유한회사|AI\s*추정|\(추정\)/gi, ' ')
+    .replace(/\s+[가-힣A-Za-z0-9]+(?:역점|공항점|터미널점|휴게소점|백화점점|아울렛점|몰점|센터점|본점|지점|호점|점)\b.*$/g, '')
+    .replace(/\s+(?:본점|지점|직영점|가맹점|매장|점)\b.*$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function buildOptimizedQuery(coreKeyword, brandCtx, productCode) {
   if (!coreKeyword) return '';
-  const cleanBrand = (brandCtx || '').trim();
+  const cleanStore = sanitizeStoreBranchText((brandCtx || '').trim());
   const cleanCode = (productCode || '').trim();
-  const hasBrand = KNOWN_BRAND_PATTERN.test(coreKeyword);
+  const hasBrandOrPb = KNOWN_BRAND_PATTERN.test(coreKeyword);
 
   const parts = [];
-  if (!hasBrand && cleanBrand && cleanBrand !== '없음' && cleanBrand !== '정보없음' && !coreKeyword.includes(cleanBrand)) {
-    parts.push(cleanBrand);
+  if (!hasBrandOrPb && cleanStore && cleanStore !== '없음' && cleanStore !== '정보없음' && !coreKeyword.toLowerCase().includes(cleanStore.toLowerCase())) {
+    parts.push(cleanStore);
   }
   parts.push(coreKeyword);
   if (cleanCode && cleanCode !== '없음' && !coreKeyword.includes(cleanCode)) {
@@ -994,7 +1004,15 @@ export default async function handler(req, res) {
     if (!apiKey) return res.status(500).json({ error: 'Vercel 환경 변수에 GEMINI_API_KEY가 설정되지 않았습니다.' });
 
     const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${TARGET_MODEL}:generateContent?key=${apiKey}`;
-    const { mode = 'ocr', image, item, brand, shopName } = req.body || {};
+    const { mode = 'ocr', image, item, brand, shopName, password } = req.body || {};
+
+    if (mode === 'auth') {
+      const serverPassword = process.env.APP_PASSWORD || '2026127727';
+      if ((password || '').trim() === serverPassword) {
+        return res.status(200).json({ ok: true });
+      }
+      return res.status(401).json({ error: '암호가 올바르지 않습니다.' });
+    }
 
     if (mode === 'refine') {
       if (!item || !item.productOcr) return res.status(400).json({ error: '검색할 품목 데이터가 없습니다.' });
